@@ -116,6 +116,19 @@ function formatTime(iso: string): string {
 }
 
 export function buildSyncStatus(input: SyncStatusInput): SyncStatusView {
+  // Avant tout : le client ouvre son stockage. Cet état passe avant le
+  // consentement, sinon l'en-tête annoncerait « en pause » alors que le
+  // démarrage est encore en cours et que le bandeau n'est pas encore affiché.
+  if (!input.ready) {
+    return {
+      phase: 'init',
+      tone: 'progress',
+      label: 'Préparation…',
+      description: 'Ouverture du stockage local de la synchronisation.',
+      canRetry: false,
+    };
+  }
+
   if (!input.consent) {
     return {
       phase: 'paused',
@@ -123,16 +136,6 @@ export function buildSyncStatus(input: SyncStatusInput): SyncStatusView {
       label: 'Synchronisation en pause',
       description:
         'Vos données ne quittent pas cet appareil. Activez la synchronisation pour les retrouver sur vos autres appareils.',
-      canRetry: false,
-    };
-  }
-
-  if (!input.ready) {
-    return {
-      phase: 'init',
-      tone: 'neutral',
-      label: 'Préparation…',
-      description: 'Ouverture du stockage local de la synchronisation.',
       canRetry: false,
     };
   }

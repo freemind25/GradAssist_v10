@@ -69,6 +69,17 @@ describe('indicateur d’état', () => {
     expect(status.label).toBe('Synchronisation en pause');
   });
 
+  it('annonce la préparation avant le consentement et le bandeau', () => {
+    const status = buildSyncStatus(input({ ready: false, consent: false }));
+    expect(status).toMatchObject({
+      phase: 'init',
+      tone: 'progress',
+      label: 'Préparation…',
+      canRetry: false,
+    });
+    expect(status.description).toContain('stockage local');
+  });
+
   it('affiche le nombre de modifications en attente', () => {
     expect(buildSyncStatus(input({ pending: 1 })).label).toBe(
       '1 modification en attente'
