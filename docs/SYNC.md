@@ -199,6 +199,7 @@ Postgres.
 | Élément | Rôle |
 |---|---|
 | `scripts/purge-sync.mjs` | Purge idempotente des conflits, tombstones et journal |
+| `src/app/api/cron/purge/route.ts` | Route quotidienne du cron Vercel (mêmes seuils, protégée par `CRON_SECRET`) |
 | `npm run db:purge` | Applique la purge sur `DATABASE_URL` |
 | `migrations/002_sync_retention.sql` | Index des colonnes de purge |
 
@@ -234,8 +235,39 @@ Propriétés :
   `SYNC_TOMBSTONE_RETENTION_DAYS`, `SYNC_CHANGES_RETENTION_DAYS`,
   `SYNC_CHANGES_MAX_PER_USER`. Une valeur non entière ou ≤ 0 arrête le script
   au lieu d'élargir la purge ;
-- **planifiable** : aucune dépendance au serveur Next, un cron externe peut
-  lancer `npm run db:purge` (quotidien suffit).
+- **planifiable** : aucune dépendance au serveur Next. Deux déclencheurs :
+  `npm run db:purge` à la main, et le cron Vercel décrit ci-dessous.
+
+### Planification (cron Vercel)
+
+`vercel.json` déclare une tâche quotidienne à 03:00 UTC (04:00 à Alger) :
+
+```json
+"crons": [{ "path": "/api/cron/purge", "schedule": "0 3 * * *" }]
+```
+
+La route `GET /api/cron/purge` applique exactement les mêmes instructions que
+le script, via `purgeSync()`. Elle exige `Authorization: Bearer $CRON_SECRET` :
+Vercel l'ajoute seul quand la variable `CRON_SECRET` existe dans le projet.
+Sans ce secret, la route répond 503 et ne fait rien — une purge jamais ouverte.
+
+Variables à définir dans Vercel (Production) :
+
+| Variable | Rôle |
+|---|---|
+| `DATABASE_URL` | Connexion Neon utilisée par la purge |
+| `CRON_SECRET` | Jeton du cron (`openssl rand -base64 32`) |
+
+Vérifier qu'elle a tourné :
+
+1. Vercel → projet → onglet **Cron Jobs** : la ligne `/api/cron/purge` affiche
+   la dernière exécution et son code HTTP (attendu : 200).
+2. Vercel → **Logs** de la fonction : la ligne `[cron/purge] terminé …` avec les
+   quatre volumes.
+3. À la main, sans attendre le cron :
+   `curl -H "Authorization: Bearer $CRON_SECRET" https://<domaine>/api/cron/purge`
+   → `{"ok":true,"deleted":{…},"cutoffs":{…}}`.
+4. Un second appel le même jour renvoie `0` partout : la purge est idempotente.
 
 ### Conséquence assumée
 

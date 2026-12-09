@@ -136,7 +136,7 @@ Une suppression écrit un tombstone (`type: 'delete'`), conservé 30 jours dans 
 | `sync_operations` | acquittements `op_id` (idempotence) | — |
 | `sync_conflicts` | versions perdantes, récupérables à la main | 90 j |
 
-Migrations : `migrations/001_sync.sql` et `002_sync_retention.sql`, appliquées par `npm run db:migrate` (registre `schema_migrations`, empreinte SHA-256). Purge : `npm run db:purge` (`scripts/purge-sync.mjs`), idempotente et planifiable par un cron externe. Le plafond du journal est calculé par compte (`row_number() OVER (PARTITION BY user_id)`), jamais par un `LIMIT` global.
+Migrations : `migrations/001_sync.sql` et `002_sync_retention.sql`, appliquées par `npm run db:migrate` (registre `schema_migrations`, empreinte SHA-256). Purge : `npm run db:purge` (`scripts/purge-sync.mjs`), idempotente, aussi déclenchée chaque jour par le cron Vercel `/api/cron/purge` (`vercel.json`, protégé par `CRON_SECRET`). Le plafond du journal est calculé par compte (`row_number() OVER (PARTITION BY user_id)`), jamais par un `LIMIT` global.
 
 ### Côté client
 
