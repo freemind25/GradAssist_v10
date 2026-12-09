@@ -114,9 +114,19 @@ export function useSync(options: UseSyncOptions): SyncController {
       });
 
       setPersistent(storage.persistent);
-      setPending(await storage.outbox.count());
-      setLastSyncAt((await storage.meta.load()).lastSyncAt);
-      setReady(true);
+      // Une lecture d'état qui échoue ne doit pas laisser la pastille sur
+      // « Préparation… » indéfiniment : le client existe déjà, on affiche
+      // l'état par défaut et la synchronisation reprend au prochain cycle.
+      try {
+        setPending(await storage.outbox.count());
+        setLastSyncAt((await storage.meta.load()).lastSyncAt);
+      } catch (error) {
+        console.warn(
+          'Synchronisation : état local illisible, valeurs par défaut.',
+          error instanceof Error ? error.message : error
+        );
+      }
+      if (!cancelled) setReady(true);
     })();
 
     return () => {

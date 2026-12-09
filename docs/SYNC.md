@@ -152,7 +152,8 @@ sondage et l'état affiché :
 | `noteModules`, `noteDeleted` | file hors ligne ; tombstones |
 | `reset` | purge de la file et de l'état à la déconnexion |
 
-`src/lib/sync/status.ts` transforme les faits bruts en messages : hors ligne,
+`src/lib/sync/status.ts` transforme les faits bruts en messages : préparation
+(stockage local en cours d'ouverture), hors ligne,
 session expirée (sans « Réessayer »), trop de requêtes, serveur indisponible,
 modification refusée, `n` modifications en attente, dernier échange à HH:MM. Une
 erreur inconnue ne montre jamais son détail technique : l'enseignant lit que ses
