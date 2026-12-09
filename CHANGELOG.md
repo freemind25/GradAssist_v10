@@ -2,6 +2,18 @@
 
 Toutes les dates sont au format JJ/MM/AAAA.
 
+## 2.9.13 — synchronisation multi-appareil, audit et consolidation (09/12/2026)
+
+### Fonctionnalités
+
+- **Synchronisation multi-appareil** : push/pull via Neon Postgres, isolation des comptes, purge de rétention quotidienne (cron).
+- **Vérification d'intégrité** : tests d'isolation Postgres en CI, migration `000_users.sql`.
+
+### Maintenance
+
+- **Audit du texte agent-facing** : suppression du skill Genkit mort (21 061 octets), branche tombstone `audit/tombstone-agent-facing-text`, tests de garde.
+- **Consolidation** : retrait du code Genkit orphelin (`src/ai/`) et de ses dépendances.
+
 ## Non publié — découpage des gros composants (26/11/2026)
 
 ### Dette
