@@ -40,7 +40,7 @@ export function SyncStatusIndicator({ status, onRetry }: SyncStatusProps) {
       role="status"
       aria-live="polite"
       title={status.description}
-      className="flex items-center gap-2 rounded-lg border border-white/15 bg-white/10 px-3 py-2 text-xs text-white/85"
+      className="flex min-w-0 max-w-full items-center gap-2 rounded-lg border border-white/15 bg-white/10 px-2.5 py-2 text-xs text-white/85 sm:px-3"
     >
       <Icon
         aria-hidden="true"
@@ -48,12 +48,13 @@ export function SyncStatusIndicator({ status, onRetry }: SyncStatusProps) {
           status.tone === "progress" ? "animate-spin" : ""
         } ${status.tone === "danger" ? "text-red-300" : ""}`}
       />
-      <span className="hidden font-medium md:inline">{status.label}</span>
+      {/* Le libellé reste visible sur mobile : tronqué plutôt que masqué. */}
+      <span className="min-w-0 truncate font-medium">{status.label}</span>
       {status.canRetry && (
         <button
           type="button"
           onClick={onRetry}
-          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 underline underline-offset-2 hover:bg-white/10"
+          className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 underline underline-offset-2 hover:bg-white/10"
         >
           <RefreshCw aria-hidden="true" className="h-3 w-3" />
           Réessayer

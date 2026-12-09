@@ -514,7 +514,7 @@ export default function GradeAssistPage() {
                   <p className="text-xs text-white/60 font-medium mt-0.5">Gestion Pédagogique Universitaire · Designed by M.SADI</p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                 <SyncStatusIndicator status={syncStatus} onRetry={retrySync} />
                 <HelpGuideDialog />
                 <GoogleDriveSync />
