@@ -12,7 +12,8 @@ vi.mock('@neondatabase/serverless', () => ({
   neon: () => ({ query: queryMock }),
 }));
 
-const { GET, isCronAuthorized } = await import('@/app/api/cron/purge/route');
+const { GET } = await import('@/app/api/cron/purge/route');
+const { isCronAuthorized } = await import('@/lib/sync/cron-auth');
 
 const BASE_URL = 'http://localhost:3000';
 

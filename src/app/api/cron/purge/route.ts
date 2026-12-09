@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
 
+import { isCronAuthorized } from "@/lib/sync/cron-auth";
 import {
   formatReport,
   purgeSync,
@@ -24,15 +25,6 @@ import {
  */
 
 export const dynamic = "force-dynamic";
-
-/** Compare l'en-tête d'autorisation au secret attendu. */
-export function isCronAuthorized(
-  authorization: string | null,
-  secret: string | undefined
-): boolean {
-  if (!secret) return false;
-  return authorization === `Bearer ${secret}`;
-}
 
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
