@@ -362,14 +362,62 @@ GradeAssist sauvegarde automatiquement vos données dans le navigateur (localSto
 
 > ⚠️ **Important** : Cette sauvegarde est locale. Si vous videz le cache du navigateur, les données seront perdues.
 
-### 10.2 Google Drive
+### 10.2 Synchronisation entre vos appareils (optionnelle)
+
+Si vous êtes **connecté à votre compte**, un bandeau vous propose de synchroniser vos modules avec vos autres appareils (PC, téléphone, navigateur).
+
+1. Lisez le bandeau, puis cliquez **« Activer la synchronisation »**.
+2. Vos modules partent vers le serveur et sont retrouvés sur chaque appareil connecté au **même compte**.
+3. Cliquez **« Plus tard »** pour fermer le bandeau sans accepter : rien n'est envoyé, mais la question sera reposée au prochain démarrage de l'application.
+
+Tant que vous n'avez pas accepté, **aucune donnée ne quitte l'appareil**.
+
+**Ce qui est synchronisé** : notes, présences, encadrement, canevas (chapitres), logo, tutorat, groupes, notes rapides, ainsi que les suppressions.
+
+**Ce qui reste sur l'appareil** : le PDF du canevas (seul son nom est synchronisé), votre clé d'API de l'assistant IA, votre jeton Google Drive et votre profil local. Un logo de plus de 500 Ko fait refuser l'envoi du module : retirez-le ou allégez-le pour synchroniser ce module.
+
+#### La pastille d'état
+
+Dans l'en-tête, une pastille indique en permanence l'état de la synchronisation :
+
+| Affichage | Signification |
+|---|---|
+| **À jour** / **Synchronisé** | Vos modifications sont enregistrées sur le serveur |
+| **Préparation…** | Ouverture du stockage local, au démarrage |
+| **Synchronisation en pause** | Vous n'avez pas accepté la synchronisation (ou vous vous êtes déconnecté) |
+| **Synchronisation…** | Un échange est en cours |
+| ***n* modification(s) en attente** | Vous avez travaillé hors ligne ou le réseau est lent ; l'envoi reprendra seul |
+| **Hors ligne** | Aucun réseau ; vos saisies sont conservées et partiront au retour |
+| **Session expirée** | Reconnectez-vous ; rien n'a été perdu |
+| **Serveur indisponible** / **Trop de requêtes** | GradeAssist réessaie automatiquement |
+| **Synchronisation refusée** | Le serveur a écarté cette modification ; vos données locales restent intactes |
+
+Survolez la pastille pour lire la description complète. Un message d'erreur peut proposer **« Réessayer »** : ce bouton lance un envoi immédiat sans interrompre votre saisie. Une erreur n'empêche jamais de continuer à travailler.
+
+#### Travailler hors ligne
+
+Vous pouvez fermer le réseau ou travailler dans le train : chaque saisie est mise en file d'attente sur l'appareil. Au retour du réseau, la file part seule (au plus tard dans les 30 secondes, ou dès que vous revenez sur l'application).
+
+> 💡 **Conseil** : ne videz pas les données du site pendant que des modifications sont en attente — elles seraient perdues.
+
+#### Deux appareils modifient le même module
+
+GradeAssist fusionne **champ par champ** : une note modifiée sur le PC et une présence ajoutée sur le téléphone sont toutes deux conservées. Si les deux appareils modifient **le même champ**, la modification la plus récente l'emporte, et la version écartée est archivée 90 jours côté serveur (récupérable sur demande).
+
+Une suppression se propage aux autres appareils. Un appareil resté plus de 30 jours sans se connecter peut ne pas recevoir une suppression : dans ce cas, sa copie locale est conservée et l'application ne l'envoie pas — aucune donnée n'est écrasée.
+
+#### Se déconnecter
+
+**Fichier → Se déconnecter** arrête la synchronisation, vide la file d'attente locale et retire votre accord. Vos modules **restent sur l'appareil** ; ceux déjà envoyés restent sur le serveur et seront retrouvés à la prochaine connexion avec le même compte. Un autre compte ne récupérera jamais vos données.
+
+### 10.3 Google Drive
 
 1. Cliquez sur le bouton **Google** dans le header
 2. Autorisez l'accès à Google Drive
 3. Cliquez **"☁️"** pour sauvegarder
 4. Cliquez **"⬇️"** pour charger
 
-### 10.3 Nextcloud
+### 10.4 Nextcloud
 
 1. Cliquez sur le bouton **"☁️ Nextcloud"** dans le header
 2. Remplissez :
@@ -455,7 +503,13 @@ Les informations de votre profil (nom, email, département) sont pré-remplies e
 ### 13.1 Questions fréquentes
 
 **Q : Mes données ont disparu !**
-> Vérifiez que vous n'avez pas vidé le cache du navigateur. Configurez Google Drive ou Nextcloud pour une sauvegarde cloud.
+> Vérifiez que vous n'avez pas vidé le cache du navigateur. Si vous aviez activé la synchronisation et êtes connecté au même compte, elles reviennent seules au prochain échange ; sinon, configurez Google Drive ou Nextcloud pour une sauvegarde cloud.
+
+**Q : Mes données n'apparaissent pas sur mon téléphone.**
+> Vérifiez trois points : vous êtes connecté au **même compte** sur les deux appareils, la synchronisation a bien été activée (bandeau accepté), et la pastille de l'en-tête indique « Tout est à jour ». Sinon, touchez la pastille puis « Réessayer ».
+
+**Q : La pastille indique « modifications en attente » depuis longtemps.**
+> Vérifiez votre connexion réseau. La file attend le retour du serveur ; vos saisies restent enregistrées sur l'appareil et partiront plus tard. Une session expirée demande simplement de vous reconnecter.
 
 **Q : L'assistant IA ne fonctionne pas !**
 > Vérifiez que vous avez configuré votre clé API Mistral AI dans les paramètres.
@@ -511,7 +565,7 @@ Les informations de votre profil (nom, email, département) sont pré-remplies e
 
 ## Conseils pour un usage optimal
 
-1. **Sauvegardez régulièrement** via Google Drive ou Nextcloud
+1. **Activez la synchronisation** si vous utilisez plusieurs appareils, et **sauvegardez régulièrement** via Google Drive ou Nextcloud
 2. **Utilisez les templates** de l'assistant IA pour gagner du temps
 3. **Importez les noms** depuis Excel plutôt que de les saisir manuellement
 4. **Configurez le logo** université pour des exports professionnels

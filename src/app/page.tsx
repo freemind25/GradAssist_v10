@@ -1,13 +1,13 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { BookCopy, Plus, FolderPlus, Trash2, Download, Upload, AlertTriangle } from "lucide-react";
+import { BookCopy, Plus, FolderPlus, Trash2, Download, Upload, AlertTriangle, LogOut } from "lucide-react";
 import Link from "next/link";
 import type { EvaluationData, EvaluationModule as EvaluationModuleType, ModuleType } from "@/types";
 import { useToast } from "@/hooks/use-toast";
 import { EvaluationModule } from '@/components/evaluation-module';
 import { HelpGuideDialog } from '@/components/help-guide-dialog';
-import { TeacherLogin, getTeacher, type TeacherProfile } from '@/components/teacher-login';
+import { TeacherLogin, getTeacher, clearTeacher, type TeacherProfile } from '@/components/teacher-login';
 import { GoogleDriveSync } from '@/components/google-drive-sync';
 import { PwaInstallBanner } from '@/components/pwa-install';
 import { BackupReminder } from '@/components/backup-reminder';
@@ -33,6 +33,13 @@ import {
   loadStoredState,
   persistState,
 } from '@/lib/module-store';
+import type { ModuleDocument } from '@/lib/sync/types';
+import { useSync } from '@/lib/sync/use-sync';
+import {
+  SyncConsentBanner,
+  SyncErrorNotice,
+  SyncStatusIndicator,
+} from '@/components/sync-status';
 
 import {
   Menubar,
@@ -111,13 +118,62 @@ export default function GradeAssistPage() {
     []
   );
 
+  // Synchronisation multi-appareils (P3) : le hook possède le client, le
+  // consentement, le sondage et l'état affiché. L'écriture distante repasse par
+  // `setModules` via `applyRemoteModule`, comme une modification ordinaire.
+  const applyRemoteModule = useCallback(
+    (moduleId: string, document: ModuleDocument | null) => {
+      setModules((previous) => {
+        if (document === null) {
+          return previous.filter((module) => module.id !== moduleId);
+        }
+        const typed = document as unknown as EvaluationModuleType;
+        const index = previous.findIndex((module) => module.id === moduleId);
+        if (index === -1) return [...previous, typed];
+        const next = [...previous];
+        next[index] = typed;
+        return next;
+      });
+    },
+    []
+  );
+  const {
+    status: syncStatus,
+    consent: syncConsent,
+    ready: syncReady,
+    grantConsent: grantSyncConsent,
+    retry: retrySync,
+    noteModules,
+    noteDeleted,
+    reset: resetSync,
+  } = useSync({ enabled: isLoaded, modules, applyRemote: applyRemoteModule });
+
+  // Un appareil vidé par une suppression distante ne doit pas rester bloqué sur
+  // l'écran de chargement : on recrée un module vierge et on répare la sélection
+  // si le module actif a disparu.
+  useEffect(() => {
+    if (!isLoaded) return;
+    if (modules.length === 0) {
+      const fresh = createDefaultModules();
+      setModules(fresh);
+      setActiveModuleId(fresh[0]?.id ?? null);
+      return;
+    }
+    if (!activeModuleId || !modules.some((m) => m.id === activeModuleId)) {
+      setActiveModuleId(modules[0]?.id ?? null);
+    }
+  }, [modules, activeModuleId, isLoaded]);
+
   useEffect(() => {
     if (!isLoaded) return;
     const handler = setTimeout(() => {
       persist(modules, activeModuleId);
+      // Chaque écriture locale alimente la file hors ligne (une seule
+      // opération en attente par module, avec la dernière version).
+      noteModules(modules);
     }, 1000);
     return () => clearTimeout(handler);
-  }, [modules, activeModuleId, isLoaded, persist]);
+  }, [modules, activeModuleId, isLoaded, persist, noteModules]);
 
   // Le debounce d'une seconde perdait la dernière modification si l'utilisateur
   // fermait l'onglet, rechargeait la page ou basculait d'application juste
@@ -128,6 +184,7 @@ export default function GradeAssistPage() {
 
     const flush = () => {
       persist(modules, activeModuleId);
+      noteModules(modules);
     };
     const onVisibilityChange = () => {
       if (document.visibilityState === "hidden") flush();
@@ -139,7 +196,7 @@ export default function GradeAssistPage() {
       window.removeEventListener("pagehide", flush);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [modules, activeModuleId, isLoaded, persist]);
+  }, [modules, activeModuleId, isLoaded, persist, noteModules]);
 
   // Date du dernier export et ancienneté de la sauvegarde : recalculées à
   // chaque modification, pour que le rappel reste juste.
@@ -263,8 +320,28 @@ export default function GradeAssistPage() {
         }
         return newModules;
     });
+    // Tombstone : la suppression doit atteindre les autres appareils du compte.
+    noteDeleted(moduleId);
     toast({ title: "Module Supprimé", description: "Le module a été supprimé." });
-  }, [modules.length, activeModuleId, toast]);
+  }, [modules.length, activeModuleId, toast, noteDeleted]);
+
+  // Déconnexion : purge de la file et de l'état de synchronisation locaux, pour
+  // qu'aucune modification d'un compte ne parte sous un autre. Les données déjà
+  // envoyées restent sur le serveur ; les modules restent sur l'appareil.
+  const handleLogout = useCallback(async () => {
+    resetSync();
+    try {
+      await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'logout' }),
+      });
+    } catch {
+      // Mode invité : aucune session serveur à fermer.
+    }
+    clearTeacher();
+    setTeacherState(null);
+  }, [resetSync]);
 
   // ── Sauvegarde et restauration locales ────────────────────────────────
   // Le stockage du navigateur n'est pas une sauvegarde : ces deux actions
@@ -438,6 +515,7 @@ export default function GradeAssistPage() {
                 </div>
               </div>
               <div className="flex items-center gap-2">
+                <SyncStatusIndicator status={syncStatus} onRetry={retrySync} />
                 <HelpGuideDialog />
                 <GoogleDriveSync />
 
@@ -465,6 +543,11 @@ export default function GradeAssistPage() {
                         <Upload className="mr-2 h-4 w-4" />
                         Restaurer une sauvegarde…
                       </MenubarItem>
+                      <MenubarSeparator />
+                      <MenubarItem onClick={handleLogout}>
+                        <LogOut className="mr-2 h-4 w-4" />
+                        Se déconnecter
+                      </MenubarItem>
                     </MenubarContent>
                   </MenubarMenu>
                 </Menubar>
@@ -484,6 +567,18 @@ export default function GradeAssistPage() {
             event.target.value = "";
           }}
         />
+
+        {syncReady && !syncConsent && (
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+            <SyncConsentBanner onAccept={grantSyncConsent} />
+          </div>
+        )}
+
+        {syncStatus.phase === "error" && (
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+            <SyncErrorNotice status={syncStatus} onRetry={retrySync} />
+          </div>
+        )}
 
         {backupStatus && !reminderHidden && (
           <div className="container mx-auto px-4 sm:px-6 lg:px-8 pt-4">

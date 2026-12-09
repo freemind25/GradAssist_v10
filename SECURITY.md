@@ -111,21 +111,93 @@ lui-même.
 
 ---
 
-## 5. Variables d'environnement
+## 5. Données synchronisées
+
+La synchronisation multi-appareils (`docs/SYNC.md`) est la seule fonction qui
+envoie des données pédagogiques au serveur. Ses règles sont donc explicites.
+
+### Consentement
+
+Rien n'est envoyé avant l'accord de l'enseignant, recueilli par un bandeau
+affiché après connexion (`hasSyncConsent()`). Sans accord, la file locale se
+remplit mais aucun cycle ne part. La déconnexion (`Fichier → Se déconnecter`)
+révoque l'accord et vide la file : un autre compte ne peut hériter ni des envois
+ni du consentement du précédent.
+
+### Isolation des comptes
+
+| Contrôle | Mise en œuvre |
+|---|---|
+| Identité | `getSession(req).userId`, issu du cookie JWT `httpOnly` signé |
+| `userId` client | jamais lu ; le schéma zod `strict` rejette sa présence |
+| Requêtes SQL | toutes filtrées par `WHERE user_id = …`, y compris lectures, mises à jour et purges |
+| Module inconnu du compte | `rejected` si `baseRevision > 0` — aucune écriture |
+| Journal du pull | curseur et plafond **par compte** ; un compte ne voit ni ne purge les données d'un autre |
+
+Pas de session valide = 401 avant toute lecture ou écriture ; l'origine est
+contrôlée en plus (403).
+
+### Ce qui n'est jamais transmis
+
+- `pdfDataUrl` (PDF du canevas), retiré par `sanitize.ts` : il reste dans
+  IndexedDB sur l'appareil ;
+- clés d'API des fournisseurs IA et jetons Google Drive, qui ne font pas partie
+  du document de module ;
+- tout logo de plus de 500 Ko (opération refusée, code `rejected`).
+
+### Journalisation
+
+Les routes `/api/sync/*` et `src/lib/sync/{service,store,postgres-store}.ts` ne
+journalisent que `error.message`. Interdits et vérifiés par
+`tests/sync/logging.test.ts` : `payload`, `baseSnapshot`, `operations`,
+`parsed.data`, `moduleDocument`, `evaluationData`, `rawBody`, `req.body`. Un
+cycle complet sur un document contenant un nom d'étudiant et une note n'écrit
+rien en console. Le script de purge n'imprime que des volumes et des seuils.
+
+### Rétention côté serveur
+
+| Donnée | Conservation |
+|---|---|
+| Versions perdantes (`sync_conflicts`) | 90 jours |
+| Tombstones (`sync_modules.deleted_at`) | 30 jours |
+| Journal (`sync_changes`) | 90 jours **et** 100 000 entrées par compte |
+
+`npm run db:purge` applique ces seuils ; une valeur non entière ou ≤ 0 arrête le
+script au lieu d'élargir la purge. Les seuils sont modifiables par
+`SYNC_CONFLICT_RETENTION_DAYS`, `SYNC_TOMBSTONE_RETENTION_DAYS`,
+`SYNC_CHANGES_RETENTION_DAYS` et `SYNC_CHANGES_MAX_PER_USER`.
+
+### Limites assumées
+
+- les données sont stockées **en clair** dans PostgreSQL (aucun chiffrement
+  applicatif au repos) : la protection repose sur l'isolation par compte et sur
+  les accès à la base ;
+- un appareil absent plus de 30 jours ne reçoit plus le tombstone ; sa copie
+  locale reste sur l'appareil et son push est refusé, sans écrasement ;
+- le stockage local (`localStorage`, IndexedDB) n'est pas chiffré, et un jeton
+  ou une clé saisis sur un poste partagé y restent lisibles.
+
+---
+
+## 6. Variables d'environnement
 
 | Variable | Usage | Obligatoire |
 |---|---|---|
-| `DATABASE_URL` | Neon PostgreSQL (comptes) | oui pour l'authentification |
+| `DATABASE_URL` | Neon PostgreSQL (comptes, synchronisation) | oui pour l'authentification et la synchronisation |
 | `JWT_SECRET` | signature des sessions | oui pour l'authentification |
 | `ALLOWED_API_ORIGINS` | origines supplémentaires autorisées à appeler `/api/ai` (séparées par des virgules) | non |
 | `ANDROID_KEYSTORE_*` | signature Android | oui en CI |
+| `SYNC_CONFLICT_RETENTION_DAYS` | rétention des conflits archivés (défaut 90) | non |
+| `SYNC_TOMBSTONE_RETENTION_DAYS` | rétention des tombstones (défaut 30) | non |
+| `SYNC_CHANGES_RETENTION_DAYS` | rétention du journal (défaut 90) | non |
+| `SYNC_CHANGES_MAX_PER_USER` | plafond d'entrées de journal par compte (défaut 100 000) | non |
 
 Le modèle complet figure dans `.env.example`. Ne jamais préfixer un secret par
 `NEXT_PUBLIC_`, ce qui l'exposerait dans le bundle client.
 
 ---
 
-## 6. Signaler une vulnérabilité
+## 7. Signaler une vulnérabilité
 
 Écrire à l'adresse de contact du projet plutôt que d'ouvrir un ticket public.
 Préciser la version, la plateforme (web / Windows / Android) et les étapes de

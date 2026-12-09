@@ -8,6 +8,7 @@ import { toast } from '@/hooks/use-toast';
 import { getTeacher } from '@/components/teacher-login';
 import type { EvaluationData, ModuleType, SyllabusChapter, TutoringSession, TutoringSessionType, ThesisStudent } from '@/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { flattenChapters } from '@/lib/syllabus';
 import { Button } from '@/components/ui/button';
 import {
   BookOpen, Calendar, Clock, FileText, GraduationCap, Users,
@@ -20,18 +21,6 @@ interface PedagogicalReportsProps {
   evaluationData: EvaluationData;
   moduleName: string;
   moduleType: ModuleType;
-}
-
-// ─── Flatten chapters ───
-function flattenChapters(chapters: SyllabusChapter[]): SyllabusChapter[] {
-  const result: SyllabusChapter[] = [];
-  for (const ch of chapters) {
-    result.push(ch);
-    if (ch.subchapters.length > 0) {
-      result.push(...flattenChapters(ch.subchapters));
-    }
-  }
-  return result;
 }
 
 // ─── Compute syllabus progress ───

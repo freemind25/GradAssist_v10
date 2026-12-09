@@ -22,6 +22,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getProgressColor } from '@/lib/syllabus';
 
 interface ThesisSupervisionProps {
   thesisStudents: ThesisStudent[];
@@ -62,13 +63,7 @@ const PROGRESS_COLORS = [
   { threshold: 0, bar: "from-red-400 to-red-600", bg: "bg-red-50" },
 ];
 
-function getProgressColor(pct: number) {
-  for (const c of PROGRESS_COLORS) {
-    if (pct >= c.threshold) return c;
-  }
-  return PROGRESS_COLORS[PROGRESS_COLORS.length - 1];
-}
-
+// getProgressColor is now imported from '@/lib/syllabus'
 function createEmptyStudent(): ThesisStudent {
   return {
     id: `thesis_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
