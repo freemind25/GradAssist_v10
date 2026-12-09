@@ -13,6 +13,7 @@ schéma de synchronisation est additif et rattaché à `users.id`.
 
 | Élément | Rôle |
 |---|---|
+| `migrations/000_users.sql` | Table `users` (prérequis, idempotent) |
 | `migrations/001_sync.sql` | `sync_modules`, `sync_changes`, `sync_operations`, `sync_conflicts` |
 | `scripts/migrate.mjs` | Lanceur idempotent, registre `schema_migrations` (version + SHA-256) |
 | `npm run db:migrate` | Applique les migrations non encore appliquées |
