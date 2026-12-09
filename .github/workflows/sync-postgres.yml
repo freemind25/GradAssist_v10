@@ -1,0 +1,67 @@
+name: Sync PostgreSQL CI
+
+# Isolation des comptes vérifiée sur un vrai PostgreSQL (branche Neon de test),
+# pas seulement sur le magasin mémoire des tests unitaires.
+#
+# Prérequis : le secret de dépôt `SYNC_TEST_DATABASE_URL` doit pointer vers une
+# branche Neon DÉDIÉE aux tests. Le workflow y applique les migrations, puis
+# crée et supprime ses propres comptes : ne jamais viser la production.
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-postgres-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  postgres-isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.18.0'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+        env:
+          CYPRESS_INSTALL_BINARY: "0"
+
+      # Sans secret, le test d'isolation serait « skipped » en silence : on
+      # préfère un échec explicite, sinon la couverture annoncée serait fausse.
+      - name: Vérifier le secret de base de test
+        run: |
+          if [ -z "${SYNC_TEST_DATABASE_URL}" ]; then
+            echo "✖ Secret SYNC_TEST_DATABASE_URL manquant : ajoutez l'URL d'une branche Neon de test."
+            exit 1
+          fi
+        env:
+          SYNC_TEST_DATABASE_URL: ${{ secrets.SYNC_TEST_DATABASE_URL }}
+
+      - name: Apply sync migrations
+        run: npm run db:migrate
+        env:
+          DATABASE_URL: ${{ secrets.SYNC_TEST_DATABASE_URL }}
+
+      - name: Run sync integration tests on PostgreSQL
+        run: npx vitest run tests/sync
+        env:
+          SYNC_TEST_DATABASE_URL: ${{ secrets.SYNC_TEST_DATABASE_URL }}
+          JWT_SECRET: secret-de-ci-uniquement

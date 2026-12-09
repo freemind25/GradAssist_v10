@@ -4,5 +4,11 @@
       "source": "/google2114237d9f343bbc.html",
       "destination": "/google2114237d9f343bbc"
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/purge",
+      "schedule": "0 3 * * *"
+    }
   ]
 }

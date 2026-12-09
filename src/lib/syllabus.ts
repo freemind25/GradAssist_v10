@@ -122,11 +122,11 @@ export function computeProgress(chapters: SyllabusChapter[]): {
   };
 }
 
-export function getProgressColor(pct: number): string {
-  if (pct >= 80) return 'from-emerald-500 to-emerald-600';
-  if (pct >= 50) return 'from-blue-500 to-blue-600';
-  if (pct >= 25) return 'from-amber-500 to-amber-600';
-  return 'from-red-400 to-red-500';
+export function getProgressColor(pct: number): { bar: string; bg: string } {
+  if (pct >= 80) return { bar: 'from-emerald-500 to-emerald-600', bg: 'bg-emerald-50' };
+  if (pct >= 50) return { bar: 'from-blue-500 to-blue-600', bg: 'bg-blue-50' };
+  if (pct >= 25) return { bar: 'from-amber-500 to-amber-600', bg: 'bg-amber-50' };
+  return { bar: 'from-red-400 to-red-600', bg: 'bg-red-50' };
 }
 
 // ─── Mutations de l'arbre des chapitres ───

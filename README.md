@@ -31,7 +31,7 @@ Un **module** représente une matière, un atelier ou un MOOC. Chaque module pos
 
 ## 2. Où vivent les données
 
-**Tout est stocké sur l'appareil**, dans le navigateur ou la WebView :
+**Par défaut, tout reste sur l'appareil**, dans le navigateur ou la WebView :
 
 | Donnée | Emplacement |
 |---|---|
@@ -41,9 +41,22 @@ Un **module** représente une matière, un atelier ou un MOOC. Chaque module pos
 | Clé API du fournisseur IA | `localStorage` — en clair |
 | Jeton Google Drive | `localStorage` — en clair |
 
-Il n'existe **aucune synchronisation entre appareils**. Le schéma PostgreSQL de `src/lib/db.ts` n'est utilisé que pour la table `users` (authentification) ; les tables de données pédagogiques sont créées mais jamais alimentées.
+### Synchronisation entre appareils (sur accord explicite)
 
-**Sauvegarde** : menu *Fichier → Sauvegarder mes données (JSON)*, puis *Restaurer une sauvegarde…*. C'est le seul moyen de transférer les données d'un appareil à l'autre, et la seule protection contre la perte du stockage local.
+Un enseignant **connecté** peut accepter, par un bandeau affiché une seule fois, que ses modules soient conservés côté serveur et retrouvés sur ses autres appareils. Sans cet accord, aucun module n'est envoyé : la file d'attente se remplit localement et attend.
+
+| Synchronisé (compte connecté + accord) | Jamais envoyé |
+|---|---|
+| modules : notes, présences, encadrement, canevas textuel, logo, tutorat, groupes, notes rapides | PDF du canevas (`pdfDataUrl`) — seul son nom est synchronisé |
+| suppressions (tombstones, 30 j) | clé API du fournisseur IA |
+| révisions et versions perdantes archivées (90 j) | jeton Google Drive |
+| | profil local |
+
+Un logo de plus de 500 Ko fait refuser l'opération (`rejected`) : le module concerné n'est pas synchronisé tant qu'il n'est pas allégé.
+
+Le détail technique figure dans [`docs/SYNC.md`](./docs/SYNC.md). Les tables PostgreSQL `evaluation_modules`, `evaluation_data`, `attendance`, `supervision_events` et `syllabus_chapters` restent inertes : la synchronisation utilise ses propres tables (`sync_modules`, `sync_changes`, `sync_operations`, `sync_conflicts`), toutes rattachées à `users.id`.
+
+**Sauvegarde** : menu *Fichier → Sauvegarder mes données (JSON)*, puis *Restaurer une sauvegarde…*. C'est la seule protection contre la perte du stockage local, et le seul moyen de transférer des données d'un appareil à l'autre sans compte synchronisé.
 
 ---
 
@@ -93,6 +106,8 @@ Variables indispensables pour l'authentification : `DATABASE_URL`, `JWT_SECRET`.
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint |
 | `npm run quality` | lint + typecheck |
+| `npm run db:migrate` | applique les migrations de synchronisation |
+| `npm run db:purge` | purge de rétention (conflits, tombstones, journal) |
 | `npm run electron:build` | installeur Windows |
 | `npx cap sync android` | synchronise les plugins Android |
 
@@ -108,20 +123,23 @@ Ce qui est réellement vérifié en intégration continue : `tsc --noEmit`, ESLi
 
 ## 7. Sécurité
 
-Voir [`SECURITY.md`](./SECURITY.md) : gestion des secrets, signature Android, procédure de purge d'historique.
+Voir [`SECURITY.md`](./SECURITY.md) : gestion des secrets, signature Android, procédure de purge d'historique, traitement des données synchronisées.
 
 Points à connaître :
 
 - l'application fonctionne sans compte (mode invité) ; l'authentification ne protège pas les données locales ;
 - `/api/ai` est protégée par contrôle d'origine et quota par IP, pas par session ; `REQUIRE_AUTH_FOR_AI=1` permet d'exiger une session ;
 - l'assistant IA envoie le contexte du module (noms, notes, absences) au fournisseur choisi ;
-- les jetons et clés stockés dans `localStorage` ne sont pas chiffrés.
+- les jetons et clés stockés dans `localStorage` ne sont pas chiffrés ;
+- `/api/sync/*` exige une session : l'identité vient du cookie JWT, jamais du corps de la requête, et chaque requête filtre sur `WHERE user_id` ;
+- la synchronisation est opt-in, se désactive à la déconnexion et n'envoie jamais le PDF du canevas ;
+- les journaux des routes de synchronisation ne contiennent ni document ni nom d'étudiant (vérifié par `tests/sync/logging.test.ts`).
 
 ---
 
 ## 8. Limites connues
 
-- Pas de synchronisation multi-appareils, pas de partage entre enseignants.
+- Synchronisation opt-in, limitée aux appareils d'un même compte ; pas de partage entre enseignants. Un appareil absent plus de 30 jours ne reçoit plus les suppressions (voir `docs/SYNC.md`).
 - Le PV de notes ne contient pas les notes : aucun résultat par étudiant n'est modélisé (seul l'étudiant affiché a une note).
 - Le texte arabe du PV n'est pas rendu (police jsPDF sans glyphes arabes).
 - Les modules « Matière classique » et « MOOC » n'ont pas d'export PDF/CSV.
@@ -134,7 +152,8 @@ Points à connaître :
 | Document | Contenu |
 |---|---|
 | [`ARCHITECTURE.md`](./ARCHITECTURE.md) | architecture réelle, flux, modèle de données, dette |
-| [`SECURITY.md`](./SECURITY.md) | secrets, signature, purge d'historique |
+| [`SECURITY.md`](./SECURITY.md) | secrets, signature, purge d'historique, données synchronisées |
+| [`docs/SYNC.md`](./docs/SYNC.md) | synchronisation multi-appareils : schéma, API, hors-ligne, conflits, rétention |
 | [`CHANGELOG.md`](./CHANGELOG.md) | journal des modifications |
 | [`CAHIER_DES_CHARGES.md`](./CAHIER_DES_CHARGES.md) | expression du besoin initial |
 
