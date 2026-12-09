@@ -306,10 +306,24 @@ les quatre documents qui la portaient :
 | `NOTICE_D_UTILISATION.md` | §10.2 : activation, pastille d'état, travail hors ligne, fusion entre deux appareils, déconnexion ; deux questions fréquentes ajoutées |
 | `.env.example` | seuils de rétention, commentés |
 
-## Reste à faire
+## Vérifier sur un vrai PostgreSQL
 
-- Appliquer `001` et `002` sur une base Neon de test, puis y rejouer les tests
-  d'intégration (les clauses `WHERE user_id` ne sont validées que par le
-  magasin mémoire pour l'instant).
+`tests/sync/api.test.ts` tourne sur le magasin mémoire : les clauses
+`WHERE user_id` et la contrainte `UNIQUE (user_id, module_id)` n'y sont pas
+exercées. Un second test les couvre sur PostgreSQL :
+
+- `tests/sync/postgres-isolation.test.ts` : deux comptes, même `moduleId`,
+vérifie que le pull, le statut et les lignes SQL restent séparés, puis que la
+suppression des comptes ne laisse aucune ligne (cascade) ;
+- il ne s'exécute que si `SYNC_TEST_DATABASE_URL` est défini ; sinon il est
+ignoré, donc `npm test` n'a jamais besoin d'une base ;
+- en local : `SYNC_TEST_DATABASE_URL="$DATABASE_URL" npx vitest run tests/sync`.
+
+`.github/workflows/sync-postgres.yml` exécute ce test à chaque push et PR sur
+`main` : migrations (`npm run db:migrate`) puis `npx vitest run tests/sync`.
+Prérequis : le secret de dépôt `SYNC_TEST_DATABASE_URL` doit pointer vers une
+branche Neon dédiée aux tests, jamais la production. Sans ce secret, le
+workflow échoue explicitement au lieu d'ignorer le test.
+
 - Vérifier dans un vrai navigateur : bandeau de consentement, pastille d'état,
   message d'erreur avec « Réessayer », repli mémoire en navigation privée.
