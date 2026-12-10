@@ -62,6 +62,8 @@ import {
 } from "@/components/ui/alert-dialog"
 
 
+const REMINDER_HIDDEN_KEY = "gradeAssist_backupReminderHidden";
+
 export default function GradeAssistPage() {
   const [modules, setModules] = useState<EvaluationModuleType[]>([]);
   const [activeModuleId, setActiveModuleId] = useState<string | null>(null);
@@ -81,7 +83,16 @@ export default function GradeAssistPage() {
   const [backupStatus, setBackupStatus] = useState<BackupStatus | null>(null);
   const [safetySnapshot, setSafetySnapshot] =
     useState<SafetySnapshotInfo | null>(null);
-  const [reminderHidden, setReminderHidden] = useState(false);
+  // Un rappel masqué ne revient pas pendant la session : il ne doit pas
+  // réapparaître à chaque rechargement après avoir été fermé.
+  const [reminderHidden, setReminderHidden] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return sessionStorage.getItem(REMINDER_HIDDEN_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { toast } = useToast();
@@ -588,7 +599,14 @@ export default function GradeAssistPage() {
               safetySnapshot={safetySnapshot}
               onBackup={handleExportBackup}
               onRestoreSafety={handleRestoreSafety}
-              onDismiss={() => setReminderHidden(true)}
+              onDismiss={() => {
+                setReminderHidden(true);
+                try {
+                  sessionStorage.setItem(REMINDER_HIDDEN_KEY, "1");
+                } catch {
+                  // Stockage indisponible : le rappel reviendra au rechargement.
+                }
+              }}
             />
           </div>
         )}

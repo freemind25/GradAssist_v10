@@ -3,7 +3,6 @@
 import { AlertTriangle, Download, History, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
-  BACKUP_REMINDER_DAYS,
   formatBytes,
   type BackupStatus,
   type SafetySnapshotInfo,
@@ -18,6 +17,7 @@ import {
  * la dernière sauvegarde téléchargée est absente ou ancienne, ou lorsqu'une
  * copie de sécurité automatique est disponible.
  *
+ * Il tient sur une seule ligne, pour rester lisible sans gêner le travail.
  * Composant purement présentatif : l'export et la restauration sont pilotés
  * par `page.tsx`, qui possède les modules.
  */
@@ -33,10 +33,10 @@ function formatDate(iso: string): string {
 }
 
 function delayLabel(days: number | null): string {
-  if (days === null) return "Aucune sauvegarde téléchargée pour l'instant.";
-  if (days <= 0) return "Dernière sauvegarde aujourd'hui.";
-  if (days === 1) return "Dernière sauvegarde hier.";
-  return `Dernière sauvegarde il y a ${days} jours.`;
+  if (days === null) return "aucune sauvegarde";
+  if (days <= 0) return "sauvegarde aujourd'hui";
+  if (days === 1) return "sauvegarde hier";
+  return `sauvegarde il y a ${days} jours`;
 }
 
 export interface BackupReminderProps {
@@ -63,80 +63,78 @@ export function BackupReminder({
   const urgent = !status.lastBackupAt;
 
   return (
-    <div
-      role="status"
-      className={`relative rounded-lg border-l-4 p-4 pr-10 text-sm ${
-        urgent
-          ? "border-l-destructive bg-destructive/5"
-          : "border-l-accent bg-accent/10"
-      }`}
-    >
-      <button
-        type="button"
-        onClick={onDismiss}
-        aria-label="Masquer le rappel de sauvegarde"
-        className="absolute right-2 top-2 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-      >
-        <X className="h-4 w-4" />
-      </button>
-
+    <div className="space-y-2">
       {showStale && (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex gap-3">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-            <div>
-              <p className="font-medium">
-                {urgent
-                  ? "Vos données n'existent que dans ce navigateur"
-                  : `Pensez à sauvegarder (dernière sauvegarde : ${status.lastBackupAt ? formatDate(status.lastBackupAt) : "jamais"})`}
-              </p>
-              <p className="mt-0.5 text-muted-foreground">
-                {delayLabel(status.daysSinceBackup)} Vider les données du
-                navigateur ou changer d&apos;appareil les effacerait
-                définitivement. {formatBytes(storageBytes)} à protéger.
-              </p>
-            </div>
+        <div
+          role="status"
+          className="flex items-start gap-3 rounded-lg border border-border/70 bg-card px-3 py-2 text-sm shadow-sm sm:items-center"
+        >
+          <AlertTriangle
+            aria-hidden="true"
+            className={`mt-0.5 h-4 w-4 shrink-0 sm:mt-0 ${
+              urgent ? "text-destructive" : "text-amber-600"
+            }`}
+          />
+          <p className="min-w-0 flex-1 leading-snug">
+            <span className="font-medium text-foreground">
+              {urgent
+                ? "Vos données n'existent que dans ce navigateur"
+                : "Votre sauvegarde est ancienne"}
+            </span>
+            <span className="block text-xs text-muted-foreground sm:inline sm:text-sm">
+              {" "}
+              — {formatBytes(storageBytes)} ·{" "}
+              {urgent
+                ? "vider le navigateur les effacerait"
+                : delayLabel(status.daysSinceBackup)}
+            </span>
+          </p>
+          <div className="flex w-full shrink-0 items-center gap-1 sm:w-auto">
+            <Button
+              size="sm"
+              variant={urgent ? "default" : "outline"}
+              onClick={onBackup}
+              className="h-8 flex-1 sm:flex-none"
+            >
+              <Download className="mr-1.5 h-3.5 w-3.5" />
+              <span className="sm:hidden">Sauvegarder</span>
+              <span className="hidden sm:inline">
+                Télécharger une sauvegarde
+              </span>
+            </Button>
+            <button
+              type="button"
+              onClick={onDismiss}
+              aria-label="Masquer le rappel de sauvegarde"
+              className="shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
-          <Button size="sm" onClick={onBackup} className="shrink-0">
-            <Download className="mr-2 h-4 w-4" />
-            Télécharger une sauvegarde
-          </Button>
         </div>
       )}
 
       {safetySnapshot && (
-        <div
-          className={`flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between ${
-            showStale ? "mt-3 border-t border-border pt-3" : ""
-          }`}
-        >
-          <div className="flex gap-3">
-            <History className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-            <p className="text-muted-foreground">
-              Copie de sécurité du{" "}
-              <span className="text-foreground">
-                {formatDate(safetySnapshot.savedAt)}
-              </span>{" "}
-              ({safetySnapshot.moduleCount} module(s),{" "}
-              {safetySnapshot.reason || "avant une opération"}). PDF de canevas
-              et logo non inclus dans cette copie.
-            </p>
-          </div>
+        <div className="flex items-start gap-3 rounded-lg border border-border/60 bg-muted/40 px-3 py-2 text-xs text-muted-foreground sm:items-center">
+          <History aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 sm:mt-0" />
+          <p className="min-w-0 flex-1 leading-snug">
+            Copie de sécurité du{" "}
+            <span className="text-foreground">
+              {formatDate(safetySnapshot.savedAt)}
+            </span>{" "}
+            ({safetySnapshot.moduleCount} module(s),{" "}
+            {safetySnapshot.reason || "avant une opération"}). PDF de canevas et
+            logo non inclus.
+          </p>
           <Button
             size="sm"
             variant="outline"
             onClick={onRestoreSafety}
-            className="shrink-0"
+            className="h-8 shrink-0"
           >
-            Restaurer cette copie
+            Restaurer
           </Button>
         </div>
-      )}
-
-      {showStale && status.lastBackupAt && (
-        <p className="mt-2 text-xs text-muted-foreground">
-          Rappel affiché au-delà de {BACKUP_REMINDER_DAYS} jours sans sauvegarde.
-        </p>
       )}
     </div>
   );

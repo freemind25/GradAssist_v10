@@ -4,6 +4,12 @@ Toutes les dates sont au format JJ/MM/AAAA.
 
 ## Non publié — notes par étudiant dans le modèle (10/12/2026)
 
+### Renommage d'un étudiant
+
+- **Données liées au nom** : quand un étudiant est renommé, sa note, ses présences, ses notes rapides et ses groupes de travail suivent le nouveau nom (`src/lib/student-rename.ts`). Le PV et les alertes gardent ainsi le lien avec l'étudiant.
+- **Deux points de saisie** : le renommage s'applique depuis l'onglet « Évaluation » comme depuis l'onglet « Informations ».
+- **Collision de noms** : si le nouveau nom existe déjà, le nom renommé fait foi, sans doublon.
+
 ### Modèle
 
 - **`StudentResult` exploité partout** : `src/lib/student-grades.ts` centralise le calcul de la note finale d'une matière classique (CC × poids + examen), la conversion d'un résultat sur 20 et la recherche d'un étudiant. Le PV de notes, les exports « Matière classique » et les alertes lisent désormais ces résultats au lieu d'une note globale.

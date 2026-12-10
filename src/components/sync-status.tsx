@@ -102,13 +102,10 @@ export function SyncConsentBanner({ onAccept }: { onAccept: () => void }) {
       <AlertTitle>Synchroniser mes données entre mes appareils ?</AlertTitle>
       <AlertDescription>
         <p className="mt-1">
-          Les modules, notes et présences seront enregistrés sur le serveur,
-          isolés dans votre compte, pour être retrouvés sur vos autres
-          appareils. Le PDF du canevas et les fichiers joints ne sont pas
-          envoyés. Vous pouvez continuer à travailler hors ligne : les
-          modifications partiront au retour du réseau.
+          Vos modules, notes et présences seraient retrouvés sur vos autres
+          appareils.
         </p>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="mt-2 flex flex-wrap items-center gap-2">
           <Button
             size="sm"
             onClick={() => {
@@ -121,13 +118,24 @@ export function SyncConsentBanner({ onAccept }: { onAccept: () => void }) {
           <Button size="sm" variant="outline" onClick={() => setDismissed(true)}>
             Plus tard
           </Button>
-          <Link
-            href="/confidentialite"
-            className="text-sm underline underline-offset-4 hover:text-accent"
-          >
-            Politique de confidentialité
-          </Link>
         </div>
+        <details className="mt-2 text-xs text-muted-foreground">
+          <summary className="cursor-pointer select-none">
+            Détails et confidentialité
+          </summary>
+          <p className="mt-1 leading-relaxed">
+            Les données sont enregistrées sur le serveur, isolées dans votre
+            compte. Le PDF du canevas et les fichiers joints ne sont pas
+            envoyés. Vous pouvez continuer à travailler hors ligne : les
+            modifications partiront au retour du réseau.{" "}
+            <Link
+              href="/confidentialite"
+              className="underline underline-offset-4 hover:text-accent"
+            >
+              Politique de confidentialité
+            </Link>
+          </p>
+        </details>
       </AlertDescription>
     </Alert>
   );
