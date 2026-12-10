@@ -83,11 +83,78 @@ export function StandardGradesTable({
 
   const draftFor = (name: string): DraftGrade => draft[name] ?? { continuousAssessment: "", exam: "" };
 
+  /** Vrai si la saisie diffère de la note déjà enregistrée. */
+  const isDirty = (name: string): boolean => {
+    const saved = toDraft(findStudentResult(results, name));
+    const values = draftFor(name);
+    return (
+      values.continuousAssessment.trim() !== saved.continuousAssessment ||
+      values.exam.trim() !== saved.exam
+    );
+  };
+
+  const dirtyNames = studentNames.filter(isDirty);
+
   const setDraftField = (name: string, field: keyof DraftGrade, value: string) => {
     setDraft((current) => ({
       ...current,
       [name]: { ...draftFor(name), [field]: value },
     }));
+  };
+
+  /** Enregistre toutes les lignes modifiées dont les deux notes sont valides. */
+  const saveAll = () => {
+    if (dirtyNames.length === 0) {
+      toast({
+        title: "Aucune modification",
+        description: "Toutes les notes sont déjà enregistrées.",
+      });
+      return;
+    }
+
+    const invalid: string[] = [];
+    let next = results;
+    let savedCount = 0;
+
+    for (const name of dirtyNames) {
+      const values = draftFor(name);
+      const continuousAssessment = parseGrade(values.continuousAssessment);
+      const exam = parseGrade(values.exam);
+      if (continuousAssessment === null || exam === null) {
+        invalid.push(name);
+        continue;
+      }
+      next = upsertStudentResult(
+        next,
+        buildStandardStudentResult({
+          studentName: name,
+          continuousAssessment,
+          exam,
+          continuousAssessmentWeight: weight,
+          moduleType,
+        })
+      );
+      savedCount += 1;
+    }
+
+    if (savedCount > 0) onUpdate(next);
+
+    if (invalid.length > 0) {
+      toast({
+        variant: "destructive",
+        title:
+          savedCount > 0
+            ? `${savedCount} note(s) enregistrée(s), ${invalid.length} ignorée(s)`
+            : "Notes invalides",
+        description: `Renseignez la note CC et la note d'examen entre 0 et 20 : ${invalid.join(", ")}.`,
+      });
+      return;
+    }
+
+    toast({
+      title: `${savedCount} note(s) enregistrée(s)`,
+      description: "Les moyennes sont à jour.",
+    });
   };
 
   const saveRow = (name: string) => {
@@ -132,6 +199,37 @@ export function StandardGradesTable({
           Saisissez le contrôle continu et l&apos;examen de chaque étudiant. La
           moyenne est calculée avec la pondération de {weight} % pour le CC.
         </CardDescription>
+        {studentNames.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-3">
+            <span
+              className={
+                dirtyNames.length > 0
+                  ? "inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"
+                  : "inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground"
+              }
+            >
+              <span
+                aria-hidden="true"
+                className={
+                  dirtyNames.length > 0
+                    ? "h-1.5 w-1.5 rounded-full bg-amber-500"
+                    : "h-1.5 w-1.5 rounded-full bg-emerald-500"
+                }
+              />
+              {dirtyNames.length > 0
+                ? `${dirtyNames.length} note${dirtyNames.length > 1 ? "s" : ""} non enregistrée${dirtyNames.length > 1 ? "s" : ""}`
+                : "Toutes les notes sont enregistrées"}
+            </span>
+            <Button
+              size="sm"
+              onClick={saveAll}
+              disabled={dirtyNames.length === 0}
+            >
+              <Save className="mr-1.5 h-3.5 w-3.5" />
+              Tout enregistrer
+            </Button>
+          </div>
+        )}
       </CardHeader>
       <CardContent className="space-y-4">
         {studentNames.length === 0 ? (
@@ -153,7 +251,12 @@ export function StandardGradesTable({
                   ? computeStandardFinalGrade(cc, exam, weight)
                   : null;
               return (
-                <div key={name} className="rounded-xl border p-3 space-y-3">
+                <div
+                  key={name}
+                  className={`rounded-xl border p-3 space-y-3 ${
+                    isDirty(name) ? "border-amber-300/70" : ""
+                  }`}
+                >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium text-sm break-words">{name}</span>
                     <span className="text-sm font-semibold shrink-0">
