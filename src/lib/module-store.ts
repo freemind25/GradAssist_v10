@@ -76,9 +76,32 @@ export function createDefaultModules(): EvaluationModuleType[] {
 }
 
 /**
+ * Un module est « vide » s'il ne porte aucune donnée pédagogique. La migration
+ * ne remplace que les modules vides : un module portant un ancien nom par
+ * défaut mais rempli par l'enseignant est conservé tel quel.
+ */
+function isEffectivelyEmptyModule(module: EvaluationModuleType): boolean {
+  const data = module.evaluationData;
+  if (!data) return true;
+  return (
+    (data.studentNames?.length ?? 0) === 0 &&
+    Object.keys(data.selectedGrades ?? {}).length === 0 &&
+    Object.keys(data.attendance ?? {}).length === 0 &&
+    (data.thesisStudents?.length ?? 0) === 0 &&
+    (data.syllabus?.chapters?.length ?? 0) === 0 &&
+    (data.quickNotes?.length ?? 0) === 0 &&
+    (data.workGroups?.length ?? 0) === 0 &&
+    (data.tutoringSessions?.length ?? 0) === 0 &&
+    (data.studentResults?.length ?? 0) === 0 &&
+    !data.projectName?.trim()
+  );
+}
+
+/**
  * Lit l'état persisté et applique la migration de version : les modules
- * portant un ancien nom par défaut sont remplacés. Une copie de sécurité est
- * enregistrée avant remplacement.
+ * portant un ancien nom par défaut ET vides sont remplacés. Un module rempli
+ * par l'enseignant est conservé : les données de l'ancienne version restent.
+ * Une copie de sécurité est enregistrée avant remplacement.
  *
  * Lève si le JSON stocké est illisible ; l'appelant décide alors de
  * réinitialiser l'état et de prévenir l'utilisateur.
@@ -101,14 +124,16 @@ export function loadStoredState(appVersion: string): StoredState {
   ) {
     // La migration remplace des modules : on conserve une copie de l'état
     // d'avant, restaurable depuis le bandeau de sauvegarde.
-    const willMigrate = loadedModules.some((m) =>
-      OLD_DEFAULT_MODULE_NAMES.includes(m.name)
+    const willMigrate = loadedModules.some(
+      (m) => OLD_DEFAULT_MODULE_NAMES.includes(m.name) && isEffectivelyEmptyModule(m)
     );
     if (willMigrate) {
       saveSafetySnapshot(loadedModules, 'avant migration de version', appVersion);
     }
     loadedModules = loadedModules.map((m) => {
-      if (OLD_DEFAULT_MODULE_NAMES.includes(m.name)) {
+      // Conserve un ancien module dès qu'il porte des données : la mise à jour
+      // ne doit jamais effacer le travail de l'enseignant.
+      if (OLD_DEFAULT_MODULE_NAMES.includes(m.name) && isEffectivelyEmptyModule(m)) {
         return getNewEvaluationModule('atelier', 'Nouvelle matière');
       }
       return m;

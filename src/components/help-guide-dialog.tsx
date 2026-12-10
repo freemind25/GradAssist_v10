@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -9,18 +10,23 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import {
+  AlertCircle,
   BookCopy,
   Calculator,
+  CheckCircle2,
   Download,
   GraduationCap,
   HelpCircle,
   LineChart,
+  Loader2,
   Map,
+  RefreshCw,
   Settings,
   Sparkles,
   UserCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { APP_VERSION } from "@/lib/app-version";
 
 const sections = [
   {
@@ -182,7 +188,86 @@ const sections = [
   },
 ];
 
+type UpdateStatus = "idle" | "checking" | "latest" | "available" | "error";
+
+/** Compare deux versions « x.y.z » : 1 si a > b, -1 si a < b, 0 sinon. */
+function compareVersions(a: string, b: string): number {
+  const pa = a.split(".").map((n) => parseInt(n, 10) || 0);
+  const pb = b.split(".").map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i += 1) {
+    const x = pa[i] ?? 0;
+    const y = pb[i] ?? 0;
+    if (x > y) return 1;
+    if (x < y) return -1;
+  }
+  return 0;
+}
+
+/**
+ * Force la mise à jour de l'application installée (PWA) : retire le service
+ * worker et les caches, puis recharge pour récupérer la dernière version.
+ * Sans cela, un appareil avec une ancienne version peut servir du code périmé.
+ */
+async function applyUpdate(): Promise<void> {
+  try {
+    if ("serviceWorker" in navigator) {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(registrations.map((registration) => registration.unregister()));
+    }
+    if ("caches" in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((key) => caches.delete(key)));
+    }
+  } catch {
+    // On recharge quand même : le pire cas garde l'ancienne version.
+  }
+  window.location.reload();
+}
+
 export function HelpGuideDialog() {
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus>("idle");
+  const [latestVersion, setLatestVersion] = useState<string | null>(null);
+  const [updating, setUpdating] = useState(false);
+
+  const checkForUpdate = async () => {
+    setUpdateStatus("checking");
+    setLatestVersion(null);
+    try {
+      const response = await fetch(`/api/health?t=${Date.now()}`, {
+        cache: "no-store",
+      });
+      // Un 503 (service dégradé) peut tout de même contenir « version » :
+      // on lit le corps sans exiger un statut 200.
+      let data: { version?: unknown } | null = null;
+      try {
+        data = (await response.json()) as { version?: unknown };
+      } catch {
+        data = null;
+      }
+      const latest =
+        data && typeof data.version === "string" ? data.version : "";
+      // Échec seulement si la réponse n'est pas OK et ne porte pas de version.
+      if (!latest && !response.ok) throw new Error("health fetch failed");
+      setLatestVersion(latest);
+      // Une version « dev » ou inconnue ne permet pas de comparer.
+      if (!latest || latest === "inconnue" || APP_VERSION === "dev") {
+        setUpdateStatus("latest");
+        return;
+      }
+      setUpdateStatus(
+        compareVersions(latest, APP_VERSION) > 0 ? "available" : "latest"
+      );
+    } catch {
+      setUpdateStatus("error");
+    }
+  };
+
+  const handleUpdate = async () => {
+    setUpdating(true);
+    await applyUpdate();
+  };
+
   return (
     <Dialog>
       <DialogTrigger asChild>
@@ -316,9 +401,82 @@ export function HelpGuideDialog() {
             </div>
           </div>
 
+          {/* Mise à jour */}
+          <div className="rounded-xl border p-4">
+            <h3 className="text-sm font-bold mb-2 flex items-center gap-2">
+              <RefreshCw className="h-4 w-4 text-primary" />
+              Mise à jour
+            </h3>
+            <p className="text-sm text-foreground/80">
+              Version installée : <strong>v{APP_VERSION}</strong>
+            </p>
+
+            {latestVersion && updateStatus !== "latest" && (
+              <p className="text-sm text-foreground/80 mt-1">
+                Dernière version disponible : <strong>v{latestVersion}</strong>
+              </p>
+            )}
+
+            {updateStatus === "latest" && (
+              <p className="text-sm text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1.5">
+                <CheckCircle2 className="h-4 w-4" />
+                Vous avez la dernière version.
+              </p>
+            )}
+
+            {updateStatus === "available" && (
+              <p className="text-sm text-amber-600 dark:text-amber-400 mt-1 flex items-center gap-1.5">
+                <AlertCircle className="h-4 w-4" />
+                Une nouvelle version est disponible.
+              </p>
+            )}
+
+            {updateStatus === "error" && (
+              <p className="text-sm text-destructive mt-1 flex items-center gap-1.5">
+                <AlertCircle className="h-4 w-4" />
+                Vérification impossible. Réessayez plus tard.
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2 mt-3">
+              <button
+                onClick={checkForUpdate}
+                disabled={updateStatus === "checking" || updating}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-sm font-medium hover:bg-muted transition-colors disabled:opacity-60"
+              >
+                {updateStatus === "checking" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-4 w-4" />
+                )}
+                Vérifier les mises à jour
+              </button>
+
+              {updateStatus === "available" && (
+                <button
+                  onClick={handleUpdate}
+                  disabled={updating}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-60"
+                >
+                  {updating ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Download className="h-4 w-4" />
+                  )}
+                  Mettre à jour maintenant
+                </button>
+              )}
+            </div>
+
+            <p className="text-xs text-muted-foreground mt-2">
+              La mise à jour recharge l&apos;application avec la dernière
+              version. Vos données locales sont conservées.
+            </p>
+          </div>
+
           {/* Version info */}
           <div className="text-center text-xs text-muted-foreground pt-2 border-t">
-            <p>GradeAssist v10 — Application d&apos;évaluation académique</p>
+            <p>GradeAssist v{APP_VERSION} — Application d&apos;évaluation académique</p>
             <p className="mt-0.5">Données locales · Assistant IA · Conçu par M.SADI</p>
           </div>
         </div>
