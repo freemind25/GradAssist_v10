@@ -197,6 +197,31 @@ export function findStudentResult(
   return results.find((result) => result.studentName.trim() === target);
 }
 
+/**
+ * Renomme le résultat d'un étudiant pour conserver sa note. Le nom est
+ * comparé sans les espaces de bord. Si un résultat porte déjà le nouveau nom,
+ * il est remplacé par le résultat renommé : le renommage fait foi.
+ */
+export function renameStudentResult(
+  results: StudentResult[],
+  previousName: string,
+  nextName: string
+): StudentResult[] {
+  const from = previousName.trim();
+  const to = nextName.trim();
+  if (!from || !to || from === to) return results;
+
+  const matches = results.filter((result) => result.studentName.trim() === from);
+  // Aucun résultat ou plusieurs candidats : on ne devine pas.
+  if (matches.length !== 1) return results;
+
+  const kept = results.filter((result) => {
+    const name = result.studentName.trim();
+    return name !== from && name !== to;
+  });
+  return [...kept, { ...matches[0], studentName: to }];
+}
+
 /** Ajoute un résultat, ou remplace celui du même étudiant. */
 export function upsertStudentResult(
   results: StudentResult[],

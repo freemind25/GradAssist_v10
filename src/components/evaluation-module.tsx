@@ -2,7 +2,7 @@
 "use client";
 
 import type * as React from 'react';
-import { useCallback, useState, useMemo } from 'react';
+import { useCallback, useRef, useState, useMemo } from 'react';
 import type { EvaluationModule as EvaluationModuleType, EvaluationData, Criterion, StudentResult, StudentResultCriterion } from '@/types';
 import { StudentProjectInfoForm } from '@/components/student-project-info-form';
 import { GradeTable } from '@/components/grade-table';
@@ -19,6 +19,7 @@ import { ThesisSupervision } from './thesis-supervision';
 import { SyllabusTracker } from './syllabus-tracker';
 import { SummaryExportButtons } from './summary-export-buttons';
 import { PvExport } from './pv-export';
+import { renameStudentResult } from '@/lib/student-grades';
 import { AiAssistant } from './ai-assistant';
 import { AnalyticsDashboard } from './analytics-dashboard';
 import { AtRiskStudents } from './at-risk-students';
@@ -55,6 +56,43 @@ export function EvaluationModule({ module, onUpdate, onSave }: EvaluationModuleP
 
     const updateField = <K extends keyof EvaluationData>(field: K, value: EvaluationData[K]) => {
         onUpdate({ [field]: value });
+    };
+
+    // Nom d'origine d'un étudiant dont le champ vient d'être vidé : il permet de
+    // rattacher la note quand un nouveau nom est tapé.
+    const renameSourceRef = useRef<Record<number, string>>({});
+
+    /**
+     * Renomme un étudiant en déplaçant sa note enregistrée vers le nouveau nom.
+     * Le nom et le résultat partent dans la même mise à jour, pour que la table
+     * et le PV retrouvent la note immédiatement.
+     */
+    const handleStudentNameChange = (index: number, value: string) => {
+        const names = module.evaluationData.studentNames;
+        const results = module.evaluationData.studentResults ?? [];
+        const previous = (names[index] ?? '').trim();
+        const pending = renameSourceRef.current[index];
+        const source = previous || pending;
+        const next = value.trim();
+
+        if (next) {
+            delete renameSourceRef.current[index];
+        } else if (source) {
+            renameSourceRef.current[index] = source;
+        }
+
+        const renamed =
+            source && next && source !== next
+                ? renameStudentResult(results, source, next)
+                : results;
+        const newNames = [...names];
+        newNames[index] = value;
+
+        if (renamed === results) {
+            updateField('studentNames', newNames);
+        } else {
+            onUpdate({ studentNames: newNames, studentResults: renamed });
+        }
     };
 
     const handleUpdateCriterion = (id: string, field: keyof Criterion, value: string | number) => {
@@ -334,11 +372,7 @@ export function EvaluationModule({ module, onUpdate, onSave }: EvaluationModuleP
                                         <span className="text-xs text-muted-foreground w-5 text-right font-mono">{index + 1}.</span>
                                         <input
                                             value={name}
-                                            onChange={(e) => {
-                                                const newNames = [...module.evaluationData.studentNames];
-                                                newNames[index] = e.target.value;
-                                                updateField('studentNames', newNames);
-                                            }}
+                                            onChange={(e) => handleStudentNameChange(index, e.target.value)}
                                             placeholder={`Nom de l'étudiant ${index + 1}`}
                                             className="flex-1 h-9 px-3 rounded-lg border border-border/60 bg-background text-sm focus:border-primary/40 focus:ring-1 focus:ring-primary/20 outline-none transition-all"
                                         />
@@ -346,6 +380,8 @@ export function EvaluationModule({ module, onUpdate, onSave }: EvaluationModuleP
                                             <button
                                                 onClick={() => {
                                                     const newNames = module.evaluationData.studentNames.filter((_, i) => i !== index);
+                                                    // Les index changent : les noms d'origine mémorisés ne sont plus fiables.
+                                                    renameSourceRef.current = {};
                                                     updateField('studentNames', newNames);
                                                 }}
                                                 className="h-8 w-8 flex items-center justify-center rounded-lg text-destructive/50 hover:text-destructive hover:bg-destructive/10 transition-colors"
@@ -357,7 +393,10 @@ export function EvaluationModule({ module, onUpdate, onSave }: EvaluationModuleP
                                 ))}
                             </div>
                             <button
-                                onClick={() => updateField('studentNames', [...module.evaluationData.studentNames, ""])}
+                                onClick={() => {
+                                    renameSourceRef.current = {};
+                                    updateField('studentNames', [...module.evaluationData.studentNames, ""]);
+                                }}
                                 className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted hover:text-foreground transition-colors border border-dashed border-border w-full justify-center"
                             >
                                 <UserPlus className="h-4 w-4" />

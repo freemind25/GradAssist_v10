@@ -7,6 +7,7 @@ import {
   findStudentResult,
   migrateStudentResults,
   normalizeStudentResults,
+  renameStudentResult,
   resultGradeOutOf20,
   upsertStudentResult,
 } from '@/lib/student-grades';
@@ -194,6 +195,37 @@ describe('migration du format de sauvegarde', () => {
     expect(migrateStudentResults(data, 'atelier')).toEqual(
       migrateStudentResults(data, 'atelier')
     );
+  });
+
+  it('renomme un étudiant sans perdre sa note', () => {
+    const result = legacyStandardResult({ id: 'res_1', studentName: 'Alice' });
+    const bob = legacyStandardResult({ id: 'res_2', studentName: 'Bob', totalPoints: 15 });
+
+    const renamed = renameStudentResult([result, bob], 'Alice', 'Alice Dupont');
+
+    expect(renamed).toHaveLength(2);
+    expect(findStudentResult(renamed, 'Alice Dupont')?.totalPoints).toBe(11.6);
+    expect(findStudentResult(renamed, 'Alice')).toBeUndefined();
+    expect(findStudentResult(renamed, 'Bob')?.totalPoints).toBe(15);
+  });
+
+  it('ignore un renommage vide ou identique', () => {
+    const results = [legacyStandardResult()];
+
+    expect(renameStudentResult(results, 'Alice', '  ')).toBe(results);
+    expect(renameStudentResult(results, 'Alice', ' Alice ')).toBe(results);
+    expect(renameStudentResult(results, 'Inconnue', 'Alice Dupont')).toBe(results);
+  });
+
+  it('remplace un résultat portant déjà le nouveau nom', () => {
+    const alice = legacyStandardResult({ id: 'res_1', studentName: 'Alice', totalPoints: 8 });
+    const target = legacyStandardResult({ id: 'res_2', studentName: 'Alice Dupont', totalPoints: 16 });
+
+    const renamed = renameStudentResult([alice, target], 'Alice', 'Alice Dupont');
+
+    expect(renamed).toHaveLength(1);
+    expect(renamed[0].id).toBe('res_1');
+    expect(renamed[0].totalPoints).toBe(8);
   });
 
   it('conserve les résultats déjà enregistrés', () => {
