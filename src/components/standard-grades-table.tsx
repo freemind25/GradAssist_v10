@@ -67,13 +67,19 @@ export function StandardGradesTable({
 
   const [draft, setDraft] = useState<Record<string, DraftGrade>>({});
 
+  // Initialise les brouillons quand la liste des étudiants change. `results`
+  // est volontairement absent : enregistrer une ligne ne doit pas effacer les
+  // notes déjà tapées dans les autres lignes.
   useEffect(() => {
-    const next: Record<string, DraftGrade> = {};
-    for (const name of studentNames) {
-      next[name] = toDraft(findStudentResult(results, name));
-    }
-    setDraft(next);
-  }, [studentNames, results]);
+    setDraft((current) => {
+      const next: Record<string, DraftGrade> = {};
+      for (const name of studentNames) {
+        next[name] = current[name] ?? toDraft(findStudentResult(results, name));
+      }
+      return next;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [studentNames]);
 
   const draftFor = (name: string): DraftGrade => draft[name] ?? { continuousAssessment: "", exam: "" };
 
@@ -134,7 +140,74 @@ export function StandardGradesTable({
             section « Étudiants évalués ».
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* Mobile : une carte par étudiant, pour garder la saisie et le
+              bouton Enregistrer visibles sans défilement horizontal. */}
+          <div className="space-y-3 sm:hidden">
+            {studentNames.map((name) => {
+              const values = draftFor(name);
+              const cc = parseGrade(values.continuousAssessment);
+              const exam = parseGrade(values.exam);
+              const average =
+                cc !== null && exam !== null
+                  ? computeStandardFinalGrade(cc, exam, weight)
+                  : null;
+              return (
+                <div key={name} className="rounded-xl border p-3 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-sm break-words">{name}</span>
+                    <span className="text-sm font-semibold shrink-0">
+                      {average === null ? "—" : `${average.toFixed(2)} / 20`}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="space-y-1">
+                      <span className="text-xs text-muted-foreground">CC (/20)</span>
+                      <input
+                        aria-label={`Note CC de ${name}`}
+                        type="number"
+                        min="0"
+                        max="20"
+                        step="0.25"
+                        value={values.continuousAssessment}
+                        onChange={(event) =>
+                          setDraftField(name, "continuousAssessment", event.target.value)
+                        }
+                        className="w-full h-10 px-2 rounded-lg border border-border/60 bg-background text-center focus:border-primary/40 focus:ring-1 focus:ring-primary/20 outline-none"
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-xs text-muted-foreground">Examen (/20)</span>
+                      <input
+                        aria-label={`Note d'examen de ${name}`}
+                        type="number"
+                        min="0"
+                        max="20"
+                        step="0.25"
+                        value={values.exam}
+                        onChange={(event) =>
+                          setDraftField(name, "exam", event.target.value)
+                        }
+                        className="w-full h-10 px-2 rounded-lg border border-border/60 bg-background text-center focus:border-primary/40 focus:ring-1 focus:ring-primary/20 outline-none"
+                      />
+                    </label>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => saveRow(name)}
+                  >
+                    <Save className="mr-1.5 h-3.5 w-3.5" />
+                    Enregistrer
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Écran large : table classique. */}
+          <div className="hidden sm:block overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-muted/50 text-left">
                 <tr>
@@ -204,6 +277,7 @@ export function StandardGradesTable({
               </tbody>
             </table>
           </div>
+          </>
         )}
 
         <div className="flex flex-wrap gap-2 border-t pt-4">
