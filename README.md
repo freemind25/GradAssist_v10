@@ -14,7 +14,7 @@ Un **module** représente une matière, un atelier ou un MOOC. Chaque module pos
 |---|---|---|
 | Informations | université, logo, département, niveau, session, étudiants, enseignants | tous |
 | Évaluation | grille de critères pondérés, notes A+ → F | atelier |
-| Matière classique | note CC + note d'examen, pondération réglable | standard, MOOC |
+| Matière classique | notes CC et examen par étudiant, pondération réglable | standard, MOOC |
 | Présences | registre date × étudiant (Présent / Absent / Retard / Excusé) | tous |
 | Encadrement | fiches de mémoires, avancement, agenda | tous |
 | Canevas | PDF officiel + arborescence de chapitres | tous |
@@ -140,10 +140,9 @@ Points à connaître :
 ## 8. Limites connues
 
 - Synchronisation opt-in, limitée aux appareils d'un même compte ; pas de partage entre enseignants. Un appareil absent plus de 30 jours ne reçoit plus les suppressions (voir `docs/SYNC.md`).
-- Le PV de notes ne contient pas les notes : aucun résultat par étudiant n'est modélisé (seul l'étudiant affiché a une note).
+- Le PV affiche les notes validées ; un étudiant sans résultat garde une case vide. Un résultat d'atelier porte sur le groupe évalué, pas sur chaque membre séparément.
 - Le texte arabe du PV n'est pas rendu (police jsPDF sans glyphes arabes).
-- Les modules « Matière classique » et « MOOC » n'ont pas d'export PDF/CSV.
-- La détection des étudiants à risque n'applique pas le seuil de note annoncé.
+- Une note de matière classique n'est convertie que si elle a été saisie par étudiant ; une ancienne note globale n'est pas recopiée sur toute la classe.
 
 ---
 

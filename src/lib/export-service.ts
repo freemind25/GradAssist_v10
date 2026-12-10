@@ -4,7 +4,8 @@
 
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import type { Criterion, SelectedGrades, EvaluationData } from "@/types";
+import type { Criterion, SelectedGrades, EvaluationData, StudentResult } from "@/types";
+import { findStudentResult, resultGradeOutOf20 } from "@/lib/student-grades";
 import { toast } from "@/hooks/use-toast";
 import { saveDocument } from "@/lib/export-guard";
 import { getLastAutoTableFinalY } from "@/lib/pdf-autotable";
@@ -143,6 +144,149 @@ export const exportIndividualCSV = async (params: ExportIndividualParams): Promi
     fileName,
     new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" })
   );
+};
+
+// ══════════════════════════════════════════════════════════════
+//  MATIÈRE CLASSIQUE / MOOC — notes par étudiant
+// ══════════════════════════════════════════════════════════════
+
+export interface StandardGradesExportParams {
+  moduleName: string;
+  evaluationData: EvaluationData;
+  results: StudentResult[];
+}
+
+interface StandardGradeRow {
+  name: string;
+  continuousAssessment: number | null;
+  exam: number | null;
+  finalGrade: number | null;
+}
+
+function buildStandardGradeRows({
+  evaluationData,
+  results,
+}: StandardGradesExportParams): StandardGradeRow[] {
+  const names = evaluationData.studentNames.map((name) => name.trim()).filter(Boolean);
+  const extraNames = results
+    .map((result) => result.studentName)
+    .filter((name) => !names.includes(name));
+  return [...names, ...extraNames].map((name) => {
+    const result = findStudentResult(results, name);
+    return {
+      name,
+      continuousAssessment: result?.continuousAssessment ?? null,
+      exam: result?.exam ?? null,
+      finalGrade: result ? resultGradeOutOf20(result) : null,
+    };
+  });
+}
+
+const formatGrade = (value: number | null): string =>
+  value === null ? "" : value.toFixed(2);
+
+const standardGradesFileNameBase = (params: StandardGradesExportParams): string => {
+  const year = (params.evaluationData.academicYear || "annee").replace(/\//g, "-");
+  return `notes_${params.moduleName.replace(/\s+/g, "_")}_${year}`;
+};
+
+export const exportStandardGradesCSV = async (
+  params: StandardGradesExportParams
+): Promise<void> => {
+  const rows = buildStandardGradeRows(params);
+  if (rows.length === 0) {
+    toast({
+      variant: "destructive",
+      title: "Aucune Donnée",
+      description: "Ajoutez au moins un étudiant avant d'exporter.",
+    });
+    return;
+  }
+
+  const d = params.evaluationData;
+  let csv = `Notes par étudiant - ${sanitizeCsvCell(params.moduleName)}\n`;
+  csv += `Université:,${csvCell(d.universityName)}\nÉtablissement:,${csvCell(d.establishmentName)}\nDépartement:,${csvCell(d.departmentName)}\n`;
+  csv += `Session:,${csvCell(d.session)}\nAnnée Universitaire:,${csvCell(d.academicYear)}\n`;
+  csv += `Pondération CC:,${d.continuousAssessmentWeight ?? 40}%\n\n`;
+  csv += "Nom de l'étudiant(e),Note CC (/20),Note Examen (/20),Moyenne (/20)\n";
+
+  rows.forEach((row) => {
+    csv += [
+      csvCell(row.name),
+      formatGrade(row.continuousAssessment),
+      formatGrade(row.exam),
+      formatGrade(row.finalGrade),
+    ].join(",") + "\n";
+  });
+
+  await saveDocument(
+    `${standardGradesFileNameBase(params)}.csv`,
+    new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" })
+  );
+};
+
+export const exportStandardGradesPDF = async (
+  params: StandardGradesExportParams
+): Promise<void> => {
+  const rows = buildStandardGradeRows(params);
+  if (rows.length === 0) {
+    toast({
+      variant: "destructive",
+      title: "Aucune Donnée",
+      description: "Ajoutez au moins un étudiant avant d'exporter.",
+    });
+    return;
+  }
+
+  const d = params.evaluationData;
+  const doc = new jsPDF();
+  const pageMargin = 14;
+  let yPos = 18;
+
+  doc.setFontSize(15);
+  doc.setFont('helvetica', 'bold');
+  doc.text(`Notes par étudiant - ${params.moduleName}`, pageMargin, yPos);
+  yPos += 8;
+
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'normal');
+  const lines = [
+    `Université : ${d.universityName || 'N/A'}`,
+    `Établissement : ${d.establishmentName || 'N/A'}`,
+    `Département : ${d.departmentName || 'N/A'}`,
+    `Session : ${d.session || 'N/A'} — Année : ${d.academicYear || 'N/A'}`,
+    `Pondération : CC ${d.continuousAssessmentWeight ?? 40}% / Examen ${100 - (d.continuousAssessmentWeight ?? 40)}%`,
+  ];
+  lines.forEach((line) => {
+    doc.text(line, pageMargin, yPos);
+    yPos += 5;
+  });
+
+  autoTable(doc, {
+    head: [["Nom de l'étudiant(e)", "Note CC (/20)", "Note Examen (/20)", "Moyenne (/20)"]],
+    body: rows.map((row) => [
+      row.name,
+      formatGrade(row.continuousAssessment),
+      formatGrade(row.exam),
+      formatGrade(row.finalGrade),
+    ]),
+    startY: yPos + 4,
+    theme: 'grid',
+    styles: { fontSize: 9, cellPadding: 2 },
+    headStyles: {
+      fillColor: [30, 80, 140],
+      textColor: 255,
+      fontStyle: 'bold',
+      halign: 'center',
+    },
+    columnStyles: {
+      1: { halign: 'center' },
+      2: { halign: 'center' },
+      3: { halign: 'center', fontStyle: 'bold' },
+    },
+  });
+
+  await saveDocument(`${standardGradesFileNameBase(params)}.pdf`, doc.output("blob"));
 };
 
 export const exportSummaryCSV = async (params: ExportSummaryParams): Promise<void> => {

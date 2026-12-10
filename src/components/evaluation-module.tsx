@@ -7,6 +7,7 @@ import type { EvaluationModule as EvaluationModuleType, EvaluationData, Criterio
 import { StudentProjectInfoForm } from '@/components/student-project-info-form';
 import { GradeTable } from '@/components/grade-table';
 import { StandardModuleForm } from '@/components/standard-module-form';
+import { StandardGradesTable } from '@/components/standard-grades-table';
 import { ExportButtons } from '@/components/export-buttons';
 import { Button } from '@/components/ui/button';
 import { gradeLevels, TARGET_SUM_COEFFICIENTS, DEFAULT_CRITERIA } from '@/config/grading-config';
@@ -131,23 +132,9 @@ export function EvaluationModule({ module, onUpdate, onSave }: EvaluationModuleP
             };
         }
 
-        // Matière classique / MOOC : note finale = CC × poids + Examen × (1 − poids)
-        const cc = d.continuousAssessmentGrade ?? 0;
-        const exam = d.examGrade ?? 0;
-        const weight = d.continuousAssessmentWeight ?? 40;
-        const finalGrade = cc * (weight / 100) + exam * ((100 - weight) / 100);
-
-        return {
-            id: `res_${Date.now()}`,
-            studentName,
-            moduleType: module.type,
-            totalPoints: finalGrade,
-            maxPoints: 20,
-            continuousAssessment: cc,
-            exam,
-            continuousAssessmentWeight: weight,
-            savedAt: new Date().toISOString(),
-        };
+        // Matière classique / MOOC : la saisie se fait uniquement dans la
+        // table par étudiant, qui enregistre directement chaque résultat.
+        return null;
     }, [module, toast]);
 
     /** Étape 1 : ouvre l'écran de vérification, sans écrire quoi que ce soit. */
@@ -429,10 +416,6 @@ export function EvaluationModule({ module, onUpdate, onSave }: EvaluationModuleP
                                         maxTotalPoints={TARGET_SUM_COEFFICIENTS}
                                         evaluationSheetTitleComplement={module.evaluationData.evaluationSheetTitleComplement}
                                     />
-                                    <PvExport
-                                        evaluationData={module.evaluationData}
-                                        moduleName={module.name}
-                                    />
                                 </div>
                             </div>
 
@@ -473,14 +456,19 @@ export function EvaluationModule({ module, onUpdate, onSave }: EvaluationModuleP
                             </Card>
                             </>
                         ) : (
-                            <StandardModuleForm
-                                continuousAssessmentGrade={module.evaluationData.continuousAssessmentGrade ?? 10}
-                                setContinuousAssessmentGrade={(value) => updateField('continuousAssessmentGrade', value)}
-                                examGrade={module.evaluationData.examGrade ?? 10}
-                                setExamGrade={(value) => updateField('examGrade', value)}
-                                continuousAssessmentWeight={module.evaluationData.continuousAssessmentWeight ?? 40}
-                                setContinuousAssessmentWeight={(value) => updateField('continuousAssessmentWeight', value)}
-                            />
+                            <>
+                                <StandardModuleForm
+                                    continuousAssessmentWeight={module.evaluationData.continuousAssessmentWeight ?? 40}
+                                    setContinuousAssessmentWeight={(value) => updateField('continuousAssessmentWeight', value)}
+                                />
+                                <StandardGradesTable
+                                    evaluationData={module.evaluationData}
+                                    results={studentResults}
+                                    moduleType={module.type}
+                                    moduleName={module.name}
+                                    onUpdate={(results) => updateField('studentResults', results)}
+                                />
+                            </>
                         )}
 
                         {/* ═══ Synthèse ═══ */}
@@ -492,14 +480,18 @@ export function EvaluationModule({ module, onUpdate, onSave }: EvaluationModuleP
                                     Synthèse des Évaluations
                                 </CardTitle>
                                 <CardDescription>
-                                    Vérifiez le résultat de l&apos;étudiant avant de l&apos;enregistrer définitivement, puis réinitialisez pour la saisie suivante.
+                                    {module.type === 'atelier'
+                                        ? "Vérifiez le résultat de l'étudiant avant de l'enregistrer définitivement, puis réinitialisez pour la saisie suivante."
+                                        : "Les notes se saisissent dans la table par étudiant. Le PV reprend les résultats enregistrés."}
                                 </CardDescription>
                             </CardHeader>
                             <CardContent className="flex flex-wrap items-center gap-4">
-                                 <Button onClick={handlePrepareResult} className="bg-accent hover:bg-accent/90 text-accent-foreground">
-                                    <FilePlus2 className="mr-2 h-4 w-4" />
-                                    Vérifier et enregistrer
-                                </Button>
+                                {module.type === 'atelier' && (
+                                    <Button onClick={handlePrepareResult} className="bg-accent hover:bg-accent/90 text-accent-foreground">
+                                        <FilePlus2 className="mr-2 h-4 w-4" />
+                                        Vérifier et enregistrer
+                                    </Button>
+                                )}
                                  {allSavedEvaluations.length > 0 && (
                                     <SummaryExportButtons
                                         allEvaluations={allSavedEvaluations}
@@ -507,6 +499,10 @@ export function EvaluationModule({ module, onUpdate, onSave }: EvaluationModuleP
                                         moduleName={module.name}
                                     />
                                 )}
+                                <PvExport
+                                    evaluationData={module.evaluationData}
+                                    moduleName={module.name}
+                                />
                                 {studentResults.length > 0 && (
                                     <p className="text-sm text-muted-foreground">
                                         {studentResults.length} résultat(s) enregistré(s) pour ce module
@@ -659,7 +655,7 @@ export function EvaluationModule({ module, onUpdate, onSave }: EvaluationModuleP
                         <AtRiskStudents
                             studentNames={module.evaluationData.studentNames}
                             attendance={module.evaluationData.attendance}
-                            totalPoints={module.evaluationData.totalPoints}
+                            studentResults={studentResults}
                             quickNotes={quickNotes}
                             atRiskConfig={atRiskConfig}
                         />

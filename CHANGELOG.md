@@ -2,6 +2,30 @@
 
 Toutes les dates sont au format JJ/MM/AAAA.
 
+## Non publié — notes par étudiant dans le modèle (10/12/2026)
+
+### Modèle
+
+- **`StudentResult` exploité partout** : `src/lib/student-grades.ts` centralise le calcul de la note finale d'une matière classique (CC × poids + examen), la conversion d'un résultat sur 20 et la recherche d'un étudiant. Le PV de notes, les exports « Matière classique » et les alertes lisent désormais ces résultats au lieu d'une note globale.
+- **Saisie unique par étudiant** (`src/components/standard-grades-table.tsx`) : chaque étudiant d'une matière classique ou d'un MOOC a ses notes CC et examen, enregistrées avec le module. Le formulaire global ne garde que la pondération, pour éviter deux saisies concurrentes.
+- **Rapports et assistant IA** : ils lisent les notes par étudiant au lieu d'une note globale de module.
+
+### Migration du format de sauvegarde
+
+- **Format version 2** : à l'import, les résultats sont complétés (type de module, barème, note recalculée). Une ancienne évaluation validée sans résultat est convertie : un atelier donne un résultat pour le groupe évalué, une matière classique un résultat seulement si un seul étudiant est concerné.
+- **Migration une seule fois** : une marque locale (`gradeAssist_studentResultsFormat`) empêche de rejouer la conversion à chaque chargement. La sortie est déterministe et les modules ne sont réécrits qu'au premier passage.
+- **Aucune donnée remplacée** : un résultat déjà enregistré est conservé.
+
+### PV, exports et alertes
+
+- **PV de notes** : les colonnes « Note CC » et « Note corrigée » affichent la note validée de chaque étudiant, et le bouton existe pour tous les types de module.
+- **Exports « Matière classique »** : CSV et PDF des notes CC, examen et moyenne, par étudiant.
+- **Étudiants à risque** : le seuil de note (`gradeThreshold`) est enfin appliqué, sur la note individuelle ramenée sur 20.
+
+### Tests
+
+- **Notes et migration** : calcul, conversion sur 20, remplacement sans doublon, import version 1, conversion d'anciens modules, conservation des résultats existants (`tests/grades/`, `tests/backup/`, `tests/module-store/`).
+
 ## 2.9.14 — vérification et application des mises à jour (10/12/2026)
 
 ### Fonctionnalités

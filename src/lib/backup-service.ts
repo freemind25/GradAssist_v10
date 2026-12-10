@@ -1,4 +1,5 @@
 import type { EvaluationData, EvaluationModule, ModuleType } from "@/types";
+import { migrateStudentResults } from "@/lib/student-grades";
 
 /**
  * Sauvegarde et restauration locales de l'ensemble des modules.
@@ -13,7 +14,11 @@ import type { EvaluationData, EvaluationModule, ModuleType } from "@/types";
  */
 
 export const BACKUP_APP_ID = "gradeassist";
-export const BACKUP_FORMAT_VERSION = 1;
+/**
+ * Version 2 : les résultats par étudiant sont normalisés à l'import, et une
+ * ancienne évaluation sans résultats est convertie (voir student-grades.ts).
+ */
+export const BACKUP_FORMAT_VERSION = 2;
 
 /** Date ISO du dernier export téléchargé par l'enseignant. */
 const LAST_BACKUP_KEY = "gradeAssist_lastBackupAt";
@@ -180,11 +185,21 @@ function normalizeModule(raw: unknown, index: number): EvaluationModule {
       tutoringSessions: Array.isArray(typed.tutoringSessions)
         ? typed.tutoringSessions
         : [],
-      // Sauvegardes antérieures à l'ajout des résultats : on repart d'un tableau
-      // vide plutôt que de laisser le champ indéfini.
-      studentResults: Array.isArray(typed.studentResults)
-        ? typed.studentResults
-        : [],
+      // Migration de format : complète les résultats existants, ou reconstruit
+      // le résultat d'une évaluation enregistrée avant leur ajout.
+      studentResults: migrateStudentResults(
+        {
+          studentNames: asStringArray(typed.studentNames),
+          selectedGrades: typed.selectedGrades,
+          totalPoints: typed.totalPoints,
+          criteria: Array.isArray(typed.criteria) ? typed.criteria : [],
+          continuousAssessmentGrade: typed.continuousAssessmentGrade,
+          examGrade: typed.examGrade,
+          continuousAssessmentWeight: typed.continuousAssessmentWeight,
+          studentResults: typed.studentResults,
+        },
+        type
+      ),
     },
   };
 }

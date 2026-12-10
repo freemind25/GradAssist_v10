@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   LOCALSTORAGE_ACTIVE_MODULE_ID_KEY,
   LOCALSTORAGE_MODULES_KEY,
+  LOCALSTORAGE_RESULTS_MIGRATION_KEY,
   LOCALSTORAGE_VERSION_KEY,
   loadStoredState,
 } from '@/lib/module-store';
@@ -70,6 +71,57 @@ describe('migration de version — conservation des données', () => {
 
     expect(modules).toHaveLength(1);
     expect(modules[0].name).toBe('Nouvelle matière');
+  });
+
+  it('migre une évaluation classique ancienne vers une note par étudiant', () => {
+    const legacy = {
+      id: 'm_standard',
+      name: 'Statistiques',
+      type: 'standard',
+      evaluationData: {
+        studentNames: ['Alice'],
+        continuousAssessmentGrade: 14,
+        examGrade: 10,
+        continuousAssessmentWeight: 40,
+      },
+    };
+    localStorage.setItem(LOCALSTORAGE_MODULES_KEY, JSON.stringify([legacy]));
+    localStorage.setItem(LOCALSTORAGE_VERSION_KEY, '2.9.14');
+
+    const { modules } = loadStoredState('2.9.15');
+
+    const [result] = modules[0].evaluationData.studentResults;
+    expect(result.studentName).toBe('Alice');
+    expect(result.totalPoints).toBe(11.6);
+    // Le reste du module est intact.
+    expect(modules[0].evaluationData.continuousAssessmentGrade).toBe(14);
+  });
+
+  it('ne rejoue pas la migration des notes au chargement suivant', () => {
+    const legacy = {
+      id: 'm_standard',
+      name: 'Statistiques',
+      type: 'standard',
+      evaluationData: {
+        studentNames: ['Alice'],
+        continuousAssessmentGrade: 14,
+        examGrade: 10,
+      },
+    };
+    localStorage.setItem(LOCALSTORAGE_MODULES_KEY, JSON.stringify([legacy]));
+    localStorage.setItem(LOCALSTORAGE_VERSION_KEY, '2.9.14');
+
+    const first = loadStoredState('2.9.15');
+    const storedAfterFirst = localStorage.getItem(LOCALSTORAGE_MODULES_KEY);
+
+    expect(localStorage.getItem(LOCALSTORAGE_RESULTS_MIGRATION_KEY)).toBe('2');
+    expect(first.modules[0].evaluationData.studentResults).toHaveLength(1);
+
+    const second = loadStoredState('2.9.15');
+
+    // Même sortie, et le stockage n'est pas réécrit une seconde fois.
+    expect(second.modules).toEqual(first.modules);
+    expect(localStorage.getItem(LOCALSTORAGE_MODULES_KEY)).toBe(storedAfterFirst);
   });
 
   it('conserve un module personnalisé quel que soit son contenu', () => {

@@ -1,10 +1,14 @@
 import { DEFAULT_CRITERIA } from '@/config/grading-config';
 import type { EvaluationModule as EvaluationModuleType, ModuleType } from '@/types';
-import { saveSafetySnapshot } from '@/lib/backup-service';
+import { BACKUP_FORMAT_VERSION, saveSafetySnapshot } from '@/lib/backup-service';
+import { migrateStudentResults } from '@/lib/student-grades';
 
 export const LOCALSTORAGE_MODULES_KEY = 'gradeAssist_modules';
 export const LOCALSTORAGE_ACTIVE_MODULE_ID_KEY = 'gradeAssist_activeModuleId';
 export const LOCALSTORAGE_VERSION_KEY = 'gradeAssist_version';
+/** Marque la migration des notes par étudiant : elle ne s'exécute qu'une fois. */
+export const LOCALSTORAGE_RESULTS_MIGRATION_KEY =
+  'gradeAssist_studentResultsFormat';
 
 /** Noms de modules par défaut des anciennes versions, à remplacer à la migration. */
 export const OLD_DEFAULT_MODULE_NAMES = [
@@ -58,9 +62,6 @@ export const getNewEvaluationModule = (
     tutoringSessions: [],
     studentResults: [],
     atRiskConfig: { attendanceThreshold: 75, gradeThreshold: 10 },
-    continuousAssessmentGrade:
-      type === 'standard' || type === 'mooc' ? 10 : undefined,
-    examGrade: type === 'standard' || type === 'mooc' ? 10 : undefined,
     continuousAssessmentWeight:
       type === 'standard' || type === 'mooc' ? 40 : undefined,
   },
@@ -146,12 +147,51 @@ export function loadStoredState(appVersion: string): StoredState {
     localStorage.setItem(LOCALSTORAGE_VERSION_KEY, appVersion);
   }
 
+  // Migration des notes par étudiant : une seule fois par format. La marque
+  // évite de recalculer les résultats à chaque chargement ; la sortie de
+  // migration est déterministe, donc un second passage ne change rien.
+  const resultsFormat = localStorage.getItem(LOCALSTORAGE_RESULTS_MIGRATION_KEY);
+  if (resultsFormat !== String(BACKUP_FORMAT_VERSION)) {
+    const migratedModules = loadedModules.map((module) => ({
+      ...module,
+      evaluationData: {
+        ...module.evaluationData,
+        studentResults: migrateStudentResults(
+          module.evaluationData ?? {},
+          module.type ?? 'atelier'
+        ),
+      },
+    }));
+    const changed =
+      JSON.stringify(migratedModules) !== JSON.stringify(loadedModules);
+    loadedModules = migratedModules;
+    // La marque est posée même sans changement : le format est déjà à jour.
+    if (!changed || persistModulesQuietly(loadedModules)) {
+      localStorage.setItem(
+        LOCALSTORAGE_RESULTS_MIGRATION_KEY,
+        String(BACKUP_FORMAT_VERSION)
+      );
+    }
+  }
+
   let activeId: string | null = activeIdData ? JSON.parse(activeIdData) : null;
   if (!activeId || !loadedModules.some((m) => m.id === activeId)) {
     activeId = loadedModules[0]?.id || null;
   }
 
   return { modules: loadedModules, activeModuleId: activeId };
+}
+
+/** Écriture silencieuse des modules, utilisée par la migration. */
+function persistModulesQuietly(modules: EvaluationModuleType[]): boolean {
+  try {
+    localStorage.setItem(LOCALSTORAGE_MODULES_KEY, JSON.stringify(modules));
+    return true;
+  } catch (error) {
+    // Quota dépassé : la migration reste en mémoire, la marque n'est pas posée.
+    console.error('Échec de la migration des notes :', error);
+    return false;
+  }
 }
 
 /**

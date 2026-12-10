@@ -9,6 +9,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { AI_STORAGE_KEYS, getAiProvider } from "@/lib/ai-providers";
 import type { EvaluationData } from "@/types";
+import { resultGradeOutOf20 } from "@/lib/student-grades";
 
 interface ChatMessage {
   role: "user" | "assistant";
@@ -177,11 +178,15 @@ export function AiAssistant({ evaluationData, moduleName, moduleType }: AiAssist
       lines.push(`Note totale: ${d.totalPoints}`);
     }
 
-    if (d.continuousAssessmentGrade !== undefined) {
-      lines.push(`\nNote CC: ${d.continuousAssessmentGrade}/${20 * ((d.continuousAssessmentWeight || 40) / 100)} (${d.continuousAssessmentWeight || 40}%)`);
-    }
-    if (d.examGrade !== undefined) {
-      lines.push(`Note Examen: ${d.examGrade}/${20 * (1 - (d.continuousAssessmentWeight || 40) / 100)} (${100 - (d.continuousAssessmentWeight || 40)}%)`);
+    const studentResults = d.studentResults ?? [];
+    if (studentResults.length > 0) {
+      lines.push(`\nRésultats validés (${studentResults.length}) :`);
+      studentResults.forEach((result) => {
+        const grade = resultGradeOutOf20(result);
+        lines.push(
+          `  - ${result.studentName}: ${grade === null ? "non noté" : `${grade.toFixed(2)}/20`}`
+        );
+      });
     }
 
     const attendanceEntries = Object.entries(d.attendance);

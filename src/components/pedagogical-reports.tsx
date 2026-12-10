@@ -9,6 +9,7 @@ import { getTeacher } from '@/components/teacher-login';
 import type { EvaluationData, ModuleType, SyllabusChapter, TutoringSession, TutoringSessionType, ThesisStudent } from '@/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { flattenChapters } from '@/lib/syllabus';
+import { resultGradeOutOf20 } from '@/lib/student-grades';
 import { Button } from '@/components/ui/button';
 import {
   BookOpen, Calendar, Clock, FileText, GraduationCap, Users,
@@ -158,9 +159,16 @@ export function PedagogicalReports({ evaluationData, moduleName, moduleType }: P
         content += `Nombre de critères : ${evaluationData.criteria?.length ?? 0}\n`;
       } else {
         content += `\n--- ÉVALUATION ---\n\n`;
-        content += `Note CC : ${evaluationData.continuousAssessmentGrade ?? 'N/A'}/20\n`;
-        content += `Note Examen : ${evaluationData.examGrade ?? 'N/A'}/20\n`;
         content += `Pondération CC : ${evaluationData.continuousAssessmentWeight ?? 40}%\n`;
+        const results = evaluationData.studentResults ?? [];
+        if (results.length === 0) {
+          content += `Aucune note par étudiant enregistrée.\n`;
+        } else {
+          results.forEach((result) => {
+            const grade = resultGradeOutOf20(result);
+            content += `${result.studentName} : ${grade === null ? 'N/A' : grade.toFixed(2)}/20\n`;
+          });
+        }
       }
     } else if (reportType === 'supervision') {
       content = `RAPPORT D'ENCADREMENT ET TUTORAT\n`;

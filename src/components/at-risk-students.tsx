@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import type { AttendanceData, QuickNote, AtRiskConfig } from "@/types";
+import type { AttendanceData, QuickNote, AtRiskConfig, StudentResult } from "@/types";
+import { findStudentResult, resultGradeOutOf20 } from "@/lib/student-grades";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertTriangle, TrendingDown, Users, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -9,7 +10,7 @@ import { cn } from "@/lib/utils";
 interface AtRiskStudentsProps {
   studentNames: string[];
   attendance: AttendanceData;
-  totalPoints: number;
+  studentResults: StudentResult[];
   quickNotes: QuickNote[];
   atRiskConfig: AtRiskConfig;
 }
@@ -18,7 +19,7 @@ interface AtRiskStudent {
   name: string;
   reasons: string[];
   attendanceRate: number;
-  averageNote: number;
+  averageNote: number | null;
   riskLevel: "high" | "medium" | "low";
 }
 
@@ -46,7 +47,7 @@ function computeAttendanceRate(studentName: string, attendance: AttendanceData):
 export function AtRiskStudents({
   studentNames,
   attendance,
-  totalPoints,
+  studentResults,
   quickNotes,
   atRiskConfig,
 }: AtRiskStudentsProps) {
@@ -57,12 +58,22 @@ export function AtRiskStudents({
     for (const name of validStudents) {
       const reasons: string[] = [];
       const attendanceRate = computeAttendanceRate(name, attendance);
-      const averageNote = totalPoints; // Using total points as a proxy
+      // Seule une note validée pour cet étudiant est prise en compte : le
+      // total en cours de saisie ne représente pas une note individuelle.
+      const result = findStudentResult(studentResults, name);
+      const averageNote = result ? resultGradeOutOf20(result) : null;
 
       // Check attendance
       if (attendanceRate < atRiskConfig.attendanceThreshold) {
         reasons.push(
           `Présence faible (${attendanceRate}% < ${atRiskConfig.attendanceThreshold}%)`
+        );
+      }
+
+      // Check grade against the configured threshold
+      if (averageNote !== null && averageNote < atRiskConfig.gradeThreshold) {
+        reasons.push(
+          `Note faible (${averageNote.toFixed(2)}/20 < ${atRiskConfig.gradeThreshold}/20)`
         );
       }
 
@@ -93,7 +104,7 @@ export function AtRiskStudents({
       const order = { high: 0, medium: 1, low: 2 };
       return order[a.riskLevel] - order[b.riskLevel];
     });
-  }, [studentNames, attendance, totalPoints, quickNotes, atRiskConfig]);
+  }, [studentNames, attendance, studentResults, quickNotes, atRiskConfig]);
 
   const riskColors = {
     high: "border-red-200 bg-red-50 dark:border-red-800 dark:bg-red-950/30",
@@ -178,6 +189,9 @@ export function AtRiskStudents({
                   </div>
                   <div className="text-right text-xs text-muted-foreground shrink-0">
                     <div>Présence: {student.attendanceRate}%</div>
+                    <div>
+                      Note: {student.averageNote === null ? "—" : student.averageNote.toFixed(2)}/20
+                    </div>
                   </div>
                 </div>
               </div>

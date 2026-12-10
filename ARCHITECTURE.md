@@ -204,7 +204,7 @@ La détection se fait dans `platform.ts` (pont Capacitor ou marqueur `; wv)` du 
 
 | Sujet | État |
 |---|---|
-| Résultat par étudiant | absent du modèle — bloque PV, exports standard, alertes |
+| Résultat par étudiant | présent (`studentResults`, format de sauvegarde 2) ; saisie par étudiant pour les matières classiques ; PV, exports et alertes branchés |
 | Rendu arabe des PV | impossible sans police embarquée |
 | Synchronisation multi-appareils | implémentée (P0–P4, opt-in) ; jamais exécutée contre un PostgreSQL réel dans cette session, migrations `001`/`002` non appliquées |
 | Suite Cypress | 77 tests périmés, hors CI |
