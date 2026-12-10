@@ -50,10 +50,10 @@ interface AttendanceRegistryProps {
 }
 
 const statusOptions: { value: AttendanceStatus; label: string; icon: React.ElementType, colorClass: string, symbol: string }[] = [
-    { value: 'present', label: 'Présent', icon: CheckCircle2, colorClass: 'text-green-600', symbol: 'P' },
-    { value: 'absent', label: 'Absent', icon: XCircle, colorClass: 'text-red-600', symbol: 'A' },
-    { value: 'late', label: 'En retard', icon: Clock, colorClass: 'text-orange-600', symbol: 'R' },
-    { value: 'excused', label: 'Excusé', icon: FileText, colorClass: 'text-blue-600', symbol: 'E' },
+    { value: 'present', label: 'Présent', icon: CheckCircle2, colorClass: 'text-green-600 bg-green-50', symbol: 'P' },
+    { value: 'absent', label: 'Absent', icon: XCircle, colorClass: 'text-red-600 bg-red-50', symbol: 'A' },
+    { value: 'late', label: 'En retard', icon: Clock, colorClass: 'text-orange-600 bg-orange-50', symbol: 'R' },
+    { value: 'excused', label: 'Excusé', icon: FileText, colorClass: 'text-blue-600 bg-blue-50', symbol: 'E' },
 ];
 
 const getInitials = (name: string) => {
@@ -513,8 +513,8 @@ export function AttendanceRegistry({
                             <Table>
                                 <TableHeader>
                                     <TableRow>
-                                        <TableHead className="min-w-[200px]">Étudiant</TableHead>
-                                        <TableHead className="text-center">Statut</TableHead>
+                                        <TableHead className="min-w-[200px]" scope="col">Étudiant</TableHead>
+                                        <TableHead className="text-center" scope="col">Statut</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -532,8 +532,8 @@ export function AttendanceRegistry({
                                                 </div>
                                             </TableCell>
                                             <TableCell className="text-center p-1">
-                                                <Select value={currentStatus} onValueChange={(value: AttendanceStatus) => handleStatusChange(studentName, value)}>
-                                                    <SelectTrigger className="w-32 h-9 text-sm">
+                                                <Select value={currentStatus} onValueChange={(value: AttendanceStatus) => handleStatusChange(studentName, value)} aria-label="Statut de présence pour {studentName}">
+                                                    <SelectTrigger className="w-32 h-9 text-sm" aria-label="Choisir le statut pour {studentName}">
                                                         <SelectValue />
                                                     </SelectTrigger>
                                                     <SelectContent>

@@ -17,6 +17,8 @@ import { AiProviderSettings } from "@/components/ai-provider-settings";
 interface StudentProjectInfoFormProps {
   studentNames: string[];
   setStudentNames: (names: string[]) => void;
+  /** Renomme un étudiant et ses données liées ; sinon le nom est posé tel quel. */
+  onStudentNameChange?: (index: number, value: string) => void;
   teacherNames: string[];
   setTeacherNames: (names: string[]) => void;
   projectName: string;
@@ -89,6 +91,7 @@ function resolveStudyLevelMeta(studyLevel: string) {
 export function StudentProjectInfoForm({
   studentNames,
   setStudentNames,
+  onStudentNameChange,
   teacherNames,
   setTeacherNames,
   projectName,
@@ -124,6 +127,10 @@ export function StudentProjectInfoForm({
   const showMasterSpecialty = meta.showMasterSpecialty;
 
   const handleStudentNameChange = (index: number, value: string) => {
+    if (onStudentNameChange) {
+      onStudentNameChange(index, value);
+      return;
+    }
     const newNames = [...studentNames];
     newNames[index] = value;
     setStudentNames(newNames);
@@ -430,7 +437,9 @@ export function StudentProjectInfoForm({
           <div className="grid gap-3">
             {studentNames.map((name, index) => (
               <div key={`student-${index}`} className="flex items-center gap-2">
+                <Label htmlFor={`student-${index}`}>Nom Étudiant {index + 1}</Label>
                 <Input
+ id={`student-${index}`}
                   value={name}
                   onChange={(e) => handleStudentNameChange(index, e.target.value)}
                   placeholder={`Nom Étudiant ${index + 1}`}
@@ -466,7 +475,9 @@ export function StudentProjectInfoForm({
           <div className="grid gap-3">
             {teacherNames.map((name, index) => (
               <div key={`teacher-${index}`} className="flex items-center gap-2">
+                <Label htmlFor={`teacher-${index}`}>Nom Enseignant {index + 1}</Label>
                 <Input
+ id={`teacher-${index}`}
                   value={name}
                   onChange={(e) => handleTeacherNameChange(index, e.target.value)}
                   placeholder={`Nom Enseignant ${index + 1}`}

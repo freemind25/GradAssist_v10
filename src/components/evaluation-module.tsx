@@ -20,6 +20,11 @@ import { SyllabusTracker } from './syllabus-tracker';
 import { SummaryExportButtons } from './summary-export-buttons';
 import { PvExport } from './pv-export';
 import { renameStudentResult } from '@/lib/student-grades';
+import {
+    renameAttendanceStudent,
+    renameQuickNotesStudent,
+    renameWorkGroupStudent,
+} from '@/lib/student-rename';
 import { AiAssistant } from './ai-assistant';
 import { AnalyticsDashboard } from './analytics-dashboard';
 import { AtRiskStudents } from './at-risk-students';
@@ -63,13 +68,13 @@ export function EvaluationModule({ module, onUpdate, onSave }: EvaluationModuleP
     const renameSourceRef = useRef<Record<number, string>>({});
 
     /**
-     * Renomme un étudiant en déplaçant sa note enregistrée vers le nouveau nom.
-     * Le nom et le résultat partent dans la même mise à jour, pour que la table
-     * et le PV retrouvent la note immédiatement.
+     * Renomme un étudiant en déplaçant sa note, ses présences, ses notes
+     * rapides et ses groupes de travail vers le nouveau nom. Le nom et les
+     * données liées partent dans la même mise à jour, pour que la table et le
+     * PV retrouvent la note immédiatement.
      */
     const handleStudentNameChange = (index: number, value: string) => {
         const names = module.evaluationData.studentNames;
-        const results = module.evaluationData.studentResults ?? [];
         const previous = (names[index] ?? '').trim();
         const pending = renameSourceRef.current[index];
         const source = previous || pending;
@@ -81,18 +86,30 @@ export function EvaluationModule({ module, onUpdate, onSave }: EvaluationModuleP
             renameSourceRef.current[index] = source;
         }
 
-        const renamed =
-            source && next && source !== next
-                ? renameStudentResult(results, source, next)
-                : results;
         const newNames = [...names];
         newNames[index] = value;
+        const update: Partial<EvaluationData> = { studentNames: newNames };
 
-        if (renamed === results) {
-            updateField('studentNames', newNames);
-        } else {
-            onUpdate({ studentNames: newNames, studentResults: renamed });
+        if (source && next && source !== next) {
+            const d = module.evaluationData;
+            const results = d.studentResults ?? [];
+            const attendance = d.attendance ?? {};
+            const notes = d.quickNotes ?? [];
+            const groups = d.workGroups ?? [];
+
+            const renamedResults = renameStudentResult(results, source, next);
+            const renamedAttendance = renameAttendanceStudent(attendance, source, next);
+            const renamedNotes = renameQuickNotesStudent(notes, source, next);
+            const renamedGroups = renameWorkGroupStudent(groups, source, next);
+
+            // Seuls les champs réellement modifiés sont envoyés.
+            if (renamedResults !== results) update.studentResults = renamedResults;
+            if (renamedAttendance !== attendance) update.attendance = renamedAttendance;
+            if (renamedNotes !== notes) update.quickNotes = renamedNotes;
+            if (renamedGroups !== groups) update.workGroups = renamedGroups;
         }
+
+        onUpdate(update);
     };
 
     const handleUpdateCriterion = (id: string, field: keyof Criterion, value: string | number) => {
@@ -323,6 +340,7 @@ export function EvaluationModule({ module, onUpdate, onSave }: EvaluationModuleP
                     <StudentProjectInfoForm
                         studentNames={module.evaluationData.studentNames}
                         setStudentNames={(value) => updateField('studentNames', value)}
+                        onStudentNameChange={handleStudentNameChange}
                         teacherNames={module.evaluationData.teacherNames}
                         setTeacherNames={(value) => updateField('teacherNames', value)}
                         projectName={module.evaluationData.projectName}
@@ -371,6 +389,7 @@ export function EvaluationModule({ module, onUpdate, onSave }: EvaluationModuleP
                                     <div key={`eval-student-${index}`} className="flex items-center gap-2">
                                         <span className="text-xs text-muted-foreground w-5 text-right font-mono">{index + 1}.</span>
                                         <input
+ aria-label={`Nom de l'étudiant ${index + 1}`}
                                             value={name}
                                             onChange={(e) => handleStudentNameChange(index, e.target.value)}
                                             placeholder={`Nom de l'étudiant ${index + 1}`}

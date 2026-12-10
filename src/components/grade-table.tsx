@@ -111,27 +111,27 @@ export function GradeTable({
   };
 
   const getSelectTriggerClassName = (numericGradeStr: string | undefined, criterion: Criterion): string => {
-    if (!numericGradeStr || numericGradeStr === NON_NOTE_VALUE) return "bg-muted hover:bg-muted/80";
+    if (!numericGradeStr || numericGradeStr === NON_NOTE_VALUE) return "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-muted-foreground";
 
     const selectedPoints = parseFloat(numericGradeStr);
-    if (isNaN(selectedPoints)) return "bg-muted hover:bg-muted/80";
+    if (isNaN(selectedPoints)) return "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-muted-foreground";
     
     if (criterion.coefficient === 0) { // If coefficient is 0
-        return selectedPoints > 0 ? "bg-primary text-primary-foreground hover:bg-primary/90" : "bg-destructive text-destructive-foreground hover:bg-destructive/90";
+        return selectedPoints > 0 ? "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground" : "bg-destructive text-destructive-foreground hover:bg-destructive/90 hover:text-destructive-foreground";
     }
 
 
     if (selectedPoints === 0) {
-        return "bg-destructive text-destructive-foreground hover:bg-destructive/90";
+        return "bg-destructive text-destructive-foreground hover:bg-destructive/90 hover:text-destructive-foreground";
     }
 
     const pointsFactorEquivalent = selectedPoints / criterion.coefficient;
 
     if (pointsFactorEquivalent >= PASSING_GRADE_POINTS_FACTOR_THRESHOLD) {
-      return "bg-accent text-accent-foreground hover:bg-accent/90";
+      return "bg-accent text-accent-foreground hover:bg-accent/90 hover:text-accent-foreground";
     }
     
-    return "bg-primary text-primary-foreground hover:bg-primary/90";
+    return "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground";
   };
   
   const memoizedGradeOptions = useMemo(() => {
@@ -153,12 +153,12 @@ export function GradeTable({
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/50 hover:bg-muted/50">
-              <TableHead className="min-w-[200px] sticky left-0 bg-muted/50 z-10 font-semibold text-foreground">Critère</TableHead>
-              <TableHead className="min-w-[140px] font-semibold text-foreground">Détails</TableHead>
-              <TableHead className="w-[90px] text-center font-semibold text-foreground">Coeff.</TableHead>
-              <TableHead className="w-[200px] text-center font-semibold text-foreground">Note</TableHead>
-              <TableHead className="w-[100px] text-center font-semibold text-foreground">Points</TableHead>
-              <TableHead className="w-[60px] text-center font-semibold text-foreground">×</TableHead>
+              <TableHead className="min-w-[200px] sticky left-0 bg-muted/50 z-10 font-semibold text-foreground" scope="col">Critère</TableHead>
+              <TableHead className="min-w-[140px] font-semibold text-foreground" scope="col">Détails</TableHead>
+              <TableHead className="w-[90px] text-center font-semibold text-foreground" scope="col">Coeff.</TableHead>
+              <TableHead className="w-[200px] text-center font-semibold text-foreground" scope="col">Note</TableHead>
+              <TableHead className="w-[100px] text-center font-semibold text-foreground" scope="col">Points</TableHead>
+              <TableHead className="w-[60px] text-center font-semibold text-foreground" scope="col">×</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
