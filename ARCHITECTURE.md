@@ -1,4 +1,4 @@
-# Architecture — GradeAssist 2.9.13
+# Architecture — GradeAssist 2.9.14
 
 > Document de référence technique, aligné sur le code au 22 novembre 2026.
 > Les versions antérieures décrivaient une application tout-localStorage qui n'existe plus.

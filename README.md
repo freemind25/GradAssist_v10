@@ -2,7 +2,7 @@
 
 Application de gestion pédagogique universitaire : évaluation par critères, notes CC/Examen, registre de présences, encadrement de mémoires, canevas de cours, tutorat, rapports et assistant IA.
 
-> Ce document décrit la version **2.9.13** telle qu'elle est réellement implémentée. Les versions précédentes de ce README décrivaient une application obsolète (localStorage seul, deux types de modules, Genkit) — voir `CHANGELOG.md`.
+> Ce document décrit la version **2.9.14** telle qu'elle est réellement implémentée. Les versions précédentes de ce README décrivaient une application obsolète (localStorage seul, deux types de modules, Genkit) — voir `CHANGELOG.md`.
 
 ---
 

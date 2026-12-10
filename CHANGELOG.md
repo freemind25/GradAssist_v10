@@ -2,6 +2,17 @@
 
 Toutes les dates sont au format JJ/MM/AAAA.
 
+## 2.9.14 — vérification et application des mises à jour (10/12/2026)
+
+### Fonctionnalités
+
+- **Mise à jour depuis l'aide** : le dialogue « ? » vérifie la dernière version via `/api/health` (le champ `version` est lu même sur une réponse 503), affiche la version installée et propose « Mettre à jour maintenant ». L'action vide le cache du service worker puis recharge l'application.
+- **Conservation des données** : la migration de version garde les modules remplis au lieu de les remplacer ; seul un ancien module par défaut vide est remplacé. Une copie de sécurité reste prise avant tout remplacement.
+
+### Tests
+
+- **Migration de version** : trois tests vérifient qu'un module ancien rempli et un module personnalisé sont conservés, et qu'un module ancien vide est remplacé.
+
 ## 2.9.13 — synchronisation multi-appareil, audit et consolidation (09/12/2026)
 
 ### Fonctionnalités
