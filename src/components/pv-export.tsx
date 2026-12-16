@@ -200,7 +200,11 @@ export function PvExport({ evaluationData, moduleName }: PvExportProps) {
 
     // Build table data
     const tableRows: (string | number)[][] = studentNames.map((name, i) => {
+      // Fusion des colonnes « Nom » et « Prénom » en une seule « Nom-Prénom » :
+      // on garde la mise en forme d'origine (premier mot en majuscules) mais on
+      // évite la coupure ambiguë d'un nom composé entre deux colonnes.
       const { nom, prenom } = splitStudentName(name);
+      const fullName = [nom, prenom].filter(Boolean).join(' ');
       // La note vient du résultat validé de l'étudiant, ou à défaut de son
       // sous-groupe noté. Pour un atelier, la note CC est la note ramenée sur 20.
       const result = resolveStudentResultForDisplay(d, name);
@@ -214,8 +218,7 @@ export function PvExport({ evaluationData, moduleName }: PvExportProps) {
         // Le matricule n'existe pas dans les données : case laissée vide plutôt
         // qu'un numéro inventé qui aurait l'air officiel.
         "",
-        nom,
-        prenom,
+        fullName,
         continuousAssessment === null ? "" : continuousAssessment.toFixed(2),
         finalGrade === null ? "" : finalGrade.toFixed(2),
         "",
@@ -224,7 +227,7 @@ export function PvExport({ evaluationData, moduleName }: PvExportProps) {
 
     autoTable(doc, {
       startY: yPos,
-      head: [["#", "Matricule", "Nom", "Prenom", "Note CC", "Note corrigee", "Signature"]],
+      head: [["#", "Matricule", "Nom-Prénom", "Note CC", "Note corrigee", "Signature"]],
       body: tableRows,
       theme: "grid",
       styles: {
@@ -244,11 +247,10 @@ export function PvExport({ evaluationData, moduleName }: PvExportProps) {
       columnStyles: {
         0: { cellWidth: 10, halign: "center" },
         1: { cellWidth: 28, halign: "center", font: "helvetica", fontSize: 7 },
-        2: { cellWidth: 35, halign: "left", fontStyle: "bold" },
-        3: { cellWidth: 35, halign: "left" },
+        2: { cellWidth: 70, halign: "left", fontStyle: "bold" },
+        3: { cellWidth: 22, halign: "center" },
         4: { cellWidth: 22, halign: "center" },
-        5: { cellWidth: 22, halign: "center" },
-        6: { cellWidth: 30, halign: "center" },
+        5: { cellWidth: 30, halign: "center" },
       },
       alternateRowStyles: { fillColor: [248, 250, 252] },
       margin: { left: margin, right: margin },
