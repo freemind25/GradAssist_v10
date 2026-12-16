@@ -86,6 +86,15 @@ describe('renommage des données liées à un étudiant', () => {
     expect(renamed[1]).toBe(groups[1]);
   });
 
+  it('déplace aussi la note individuelle du membre dans son groupe', () => {
+    const groups = [group({ memberPoints: { Alice: 12, Bob: 8 } })];
+
+    const renamed = renameWorkGroupStudent(groups, 'Alice', 'Alice Dupont');
+
+    expect(renamed[0].memberPoints).toEqual({ 'Alice Dupont': 12, Bob: 8 });
+    expect(groups[0].memberPoints).toEqual({ Alice: 12, Bob: 8 });
+  });
+
   it('renvoie les mêmes tableaux quand rien ne change', () => {
     const notes = [note()];
     const groups = [group()];

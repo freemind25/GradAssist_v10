@@ -41,17 +41,17 @@ interface GradeTableProps {
 
 const NON_NOTE_VALUE = "__NONE__";
 
-interface NumericGradeOption {
+export interface NumericGradeOption {
   value: string; 
   label: string; 
 }
 
-interface NumericGradeGroup {
+export interface NumericGradeGroup {
   label: string; 
   options: NumericGradeOption[];
 }
 
-function generateGroupedNumericGradeOptions(
+export function generateGroupedNumericGradeOptions(
   criterion: Criterion,
   allGradeLevels: GradeLevel[]
 ): NumericGradeGroup[] {

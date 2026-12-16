@@ -59,7 +59,9 @@ describe("GradeAssist — parcours critique", () => {
     cy.get("footer").should("contain.text", "Sauvegarde : aucune");
 
     // Télécharger la sauvegarde repart de zéro.
-    cy.contains("button", "Télécharger une sauvegarde").click();
+    cy.contains("[role='status']", "Vos données n'existent que")
+      .contains("button", "Télécharger")
+      .click();
     cy.contains("Vos données n'existent que dans ce navigateur").should(
       "not.exist"
     );

@@ -2,6 +2,19 @@
 
 Toutes les dates sont au format JJ/MM/AAAA.
 
+## Non publié — évaluation par sous-groupe en atelier (16/12/2026)
+
+### Sous-groupes
+
+- **Évaluation par sous-groupe** : un atelier peut créer des sous-groupes, assigner leurs membres et saisir une grille de notes propre à chaque sous-groupe (`src/components/subgroup-evaluations.tsx`, `src/lib/subgroup-grades.ts`). Le bouton est accessible dans l'onglet « Évaluation » des modules de type atelier.
+- **Notes individuelles** : chaque membre reçoit par défaut la note du sous-groupe. Un champ par membre permet de lui attribuer une note différente.
+- **Résultats** : le bouton « Enregistrer les résultats du sous-groupe » crée un résultat validé par membre, qui alimente le PV et les alertes comme les autres résultats d'atelier.
+- **Renommage** : le nom d'un étudiant renommé suit aussi dans les sous-groupes et ses notes individuelles.
+
+### Tests
+
+- **Sous-groupes** : calcul des points, note individuelle, construction des résultats par membre (`tests/grades/subgroup-grades.test.ts`).
+
 ## Non publié — notes par étudiant dans le modèle (10/12/2026)
 
 ### Renommage d'un étudiant

@@ -19,7 +19,7 @@ import { ThesisSupervision } from './thesis-supervision';
 import { SyllabusTracker } from './syllabus-tracker';
 import { SummaryExportButtons } from './summary-export-buttons';
 import { PvExport } from './pv-export';
-import { renameStudentResult } from '@/lib/student-grades';
+import { renameStudentResult, upsertStudentResult } from '@/lib/student-grades';
 import {
     renameAttendanceStudent,
     renameQuickNotesStudent,
@@ -30,6 +30,7 @@ import { AnalyticsDashboard } from './analytics-dashboard';
 import { AtRiskStudents } from './at-risk-students';
 import { QuickNotes } from './quick-notes';
 import { WorkGroups } from './work-groups';
+import { SubgroupEvaluations } from './subgroup-evaluations';
 import { TutoringTracker } from './tutoring-tracker';
 import { PedagogicalReports } from './pedagogical-reports';
 import { useToast } from '@/hooks/use-toast';
@@ -245,6 +246,20 @@ export function EvaluationModule({ module, onUpdate, onSave }: EvaluationModuleP
             description: `${pendingReview.studentName} — ${pendingReview.totalPoints.toFixed(2)} / ${pendingReview.maxPoints}.`,
         });
     }, [pendingReview, studentResults, onUpdate, module.evaluationData, resetEvaluationForm, toast]);
+
+    /** Enregistre les résultats des membres d'un sous-groupe (écrase par nom). */
+    const handleSaveSubgroupResults = useCallback((results: StudentResult[]) => {
+        if (results.length === 0) return;
+        let merged = module.evaluationData.studentResults ?? [];
+        for (const result of results) {
+            merged = upsertStudentResult(merged, result);
+        }
+        onUpdate({ studentResults: merged });
+        toast({
+            title: "Résultats du sous-groupe enregistrés",
+            description: `${results.length} étudiant(s) : ${results.map((r) => r.studentName).join(", ")}.`,
+        });
+    }, [module.evaluationData.studentResults, onUpdate, toast]);
 
     const gradePercentage = useMemo(() => {
         if (module.type !== 'atelier') return 0;
@@ -512,6 +527,16 @@ export function EvaluationModule({ module, onUpdate, onSave }: EvaluationModuleP
                                     </Button>
                                 </CardContent>
                             </Card>
+
+                            {/* ═══ Sous-groupes : évaluation par sous-groupe ═══ */}
+                            <SubgroupEvaluations
+                                studentNames={module.evaluationData.studentNames}
+                                criteria={module.evaluationData.criteria}
+                                gradeLevels={gradeLevels}
+                                workGroups={workGroups}
+                                onUpdate={(groups) => updateField('workGroups', groups)}
+                                onSaveResults={handleSaveSubgroupResults}
+                            />
                             </>
                         ) : (
                             <>

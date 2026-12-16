@@ -61,63 +61,56 @@ export function BackupReminder({
   if (!showStale && !safetySnapshot) return null;
 
   const urgent = !status.lastBackupAt;
+  const title = urgent
+    ? "Vos données n'existent que dans ce navigateur"
+    : "Votre sauvegarde est ancienne";
+  const detail = `${formatBytes(storageBytes)} · ${
+    urgent
+      ? "vider le navigateur les effacerait"
+      : delayLabel(status.daysSinceBackup)
+  }`;
 
   return (
     <div className="space-y-2">
       {showStale && (
         <div
           role="status"
-          className="flex items-start gap-3 rounded-lg border border-border/70 bg-card px-3 py-2 text-sm shadow-sm sm:items-center"
+          className="flex items-center gap-2 rounded-lg border border-border/70 bg-card px-3 py-1.5 text-sm shadow-sm"
         >
           <AlertTriangle
             aria-hidden="true"
-            className={`mt-0.5 h-4 w-4 shrink-0 sm:mt-0 ${
+            className={`h-4 w-4 shrink-0 ${
               urgent ? "text-destructive" : "text-amber-600"
             }`}
           />
-          <p className="min-w-0 flex-1 leading-snug">
-            <span className="font-medium text-foreground">
-              {urgent
-                ? "Vos données n'existent que dans ce navigateur"
-                : "Votre sauvegarde est ancienne"}
-            </span>
-            <span className="block text-xs text-muted-foreground sm:inline sm:text-sm">
-              {" "}
-              — {formatBytes(storageBytes)} ·{" "}
-              {urgent
-                ? "vider le navigateur les effacerait"
-                : delayLabel(status.daysSinceBackup)}
-            </span>
+          <p className="min-w-0 flex-1 truncate" title={`${title} — ${detail}`}>
+            <span className="font-medium text-foreground">{title}</span>
+            <span className="text-muted-foreground"> — {detail}</span>
           </p>
-          <div className="flex w-full shrink-0 items-center gap-1 sm:w-auto">
-            <Button
-              size="sm"
-              variant={urgent ? "default" : "outline"}
-              onClick={onBackup}
-              className="h-8 flex-1 sm:flex-none"
-            >
-              <Download className="mr-1.5 h-3.5 w-3.5" />
-              <span className="sm:hidden">Sauvegarder</span>
-              <span className="hidden sm:inline">
-                Télécharger une sauvegarde
-              </span>
-            </Button>
-            <button
-              type="button"
-              onClick={onDismiss}
-              aria-label="Masquer le rappel de sauvegarde"
-              className="shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
+          <Button
+            size="sm"
+            variant={urgent ? "default" : "outline"}
+            onClick={onBackup}
+            className="h-7 shrink-0 whitespace-nowrap px-2.5 text-xs"
+          >
+            <Download className="mr-1.5 h-3.5 w-3.5" />
+            Télécharger
+          </Button>
+          <button
+            type="button"
+            onClick={onDismiss}
+            aria-label="Masquer le rappel de sauvegarde"
+            className="shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
       )}
 
       {safetySnapshot && (
-        <div className="flex items-start gap-3 rounded-lg border border-border/60 bg-muted/40 px-3 py-2 text-xs text-muted-foreground sm:items-center">
-          <History aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 sm:mt-0" />
-          <p className="min-w-0 flex-1 leading-snug">
+        <div className="flex items-center gap-2 rounded-lg border border-border/60 bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">
+          <History aria-hidden="true" className="h-4 w-4 shrink-0" />
+          <p className="min-w-0 flex-1 truncate">
             Copie de sécurité du{" "}
             <span className="text-foreground">
               {formatDate(safetySnapshot.savedAt)}
@@ -130,7 +123,7 @@ export function BackupReminder({
             size="sm"
             variant="outline"
             onClick={onRestoreSafety}
-            className="h-8 shrink-0"
+            className="h-7 shrink-0 whitespace-nowrap px-2.5 text-xs"
           >
             Restaurer
           </Button>

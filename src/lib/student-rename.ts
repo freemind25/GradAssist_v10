@@ -62,7 +62,7 @@ export function renameQuickNotesStudent(
   return changed ? next : notes;
 }
 
-/** Remplace le nom dans les groupes de travail, sans doublon. */
+/** Remplace le nom dans les groupes de travail (membres et notes individuelles), sans doublon. */
 export function renameWorkGroupStudent(
   groups: WorkGroup[],
   previousName: string,
@@ -74,15 +74,36 @@ export function renameWorkGroupStudent(
 
   let changed = false;
   const next = groups.map((group) => {
-    if (!group.studentNames.some((name) => cleanName(name) === from)) return group;
+    const hasMember = group.studentNames.some((name) => cleanName(name) === from);
+    const pointsEntries = group.memberPoints ? Object.keys(group.memberPoints) : [];
+    const hasPoints = pointsEntries.some((name) => cleanName(name) === from);
+    if (!hasMember && !hasPoints) return group;
 
-    const names: string[] = [];
-    for (const name of group.studentNames) {
-      const value = cleanName(name) === from ? to : name;
-      if (!names.includes(value)) names.push(value);
+    let names = group.studentNames;
+    if (hasMember) {
+      const deduped: string[] = [];
+      for (const name of group.studentNames) {
+        const value = cleanName(name) === from ? to : name;
+        if (!deduped.includes(value)) deduped.push(value);
+      }
+      names = deduped;
     }
+
+    let memberPoints = group.memberPoints;
+    if (hasPoints && group.memberPoints) {
+      const updated: Record<string, number> = {};
+      for (const [name, points] of Object.entries(group.memberPoints)) {
+        if (cleanName(name) === from) {
+          updated[to] = points;
+        } else {
+          updated[name] = points;
+        }
+      }
+      memberPoints = updated;
+    }
+
     changed = true;
-    return { ...group, studentNames: names };
+    return { ...group, studentNames: names, memberPoints };
   });
 
   return changed ? next : groups;

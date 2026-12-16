@@ -184,6 +184,10 @@ export interface WorkGroup {
   name: string;
   color: string; // hex color for visual distinction
   studentNames: string[];
+  /** Évaluation du sous-groupe (atelier) : note par critère, comme la grille d'évaluation. */
+  selectedGrades?: SelectedGrades;
+  /** Points individuels par étudiant ; absent = la note du sous-groupe s'applique. */
+  memberPoints?: Record<string, number>;
 }
 
 // ─── Étudiants à risque ───
