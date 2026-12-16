@@ -741,6 +741,7 @@ export default function GradeAssistPage() {
             <EvaluationModule
                 key={activeModule.id}
                 module={activeModule}
+                userId={teacher?.id ?? null}
                 onUpdate={(update) => handleUpdateModule(activeModule.id, update)}
                 onSave={() => {
                     persist(modules, activeModuleId);

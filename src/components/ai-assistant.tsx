@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { Sparkles, Send, Loader2, MessageSquareText, FileText, Users, BarChart3, BookOpen, ClipboardCheck, Target, Lightbulb, GraduationCap, AlertTriangle, PieChart, MessageCircle, BookMarked, ListChecks, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -10,6 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { AI_STORAGE_KEYS, getAiProvider } from "@/lib/ai-providers";
 import type { EvaluationData } from "@/types";
 import { resultGradeOutOf20 } from "@/lib/student-grades";
+import { createAutocompleteClient } from "@hyperwrite/autocomplete";
+import { Autocomplete } from "@hyperwrite/autocomplete/react";
 
 interface ChatMessage {
   role: "user" | "assistant";
@@ -20,6 +22,8 @@ interface AiAssistantProps {
   evaluationData: EvaluationData;
   moduleName: string;
   moduleType: string;
+  userId: string | null;
+  chatId: string;
 }
 
 const QUICK_ACTIONS = [
@@ -141,12 +145,37 @@ const QUICK_ACTIONS = [
   },
 ];
 
-export function AiAssistant({ evaluationData, moduleName, moduleType }: AiAssistantProps) {
+export function AiAssistant({ evaluationData, moduleName, moduleType, userId, chatId }: AiAssistantProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Un client Autocomplete par utilisateur : la clé API reste sur le serveur,
+  // le navigateur ne demande qu'une session courte à /api/autocomplete-session.
+  const autocompleteClient = useMemo(
+    () =>
+      createAutocompleteClient({
+        baseUrl: "https://autocomplete.dev",
+        getSession: async () => {
+          if (!userId) throw Error("signed out");
+          const r = await fetch("/api/autocomplete-session", {
+            method: "POST",
+            cache: "no-store",
+          });
+          if (!r.ok) throw Error("no session");
+          return r.json();
+        },
+      }),
+    [userId]
+  );
+
+  useEffect(() => {
+    if (!userId) return;
+    void autocompleteClient.warmSession().catch(() => {});
+    return () => autocompleteClient.resetSession();
+  }, [autocompleteClient, userId]);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -450,19 +479,28 @@ Utilise ce contexte pour donner des réponses pertinentes et personnalisées. Si
         {/* Input */}
         <div className="px-6 py-4 border-t bg-card">
           <div className="flex gap-2">
-            <Textarea
+            <Autocomplete
               value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Demandez une analyse, un commentaire, un rapport..."
-              className="min-h-[44px] max-h-[120px] resize-none"
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  sendMessage(input);
-                }
-              }}
-              disabled={isLoading}
-            />
+              onValueChange={setInput}
+              contextKey={`${userId}:${chatId}`}
+              messages={messages}
+              getSuggestions={autocompleteClient.getSuggestions}
+              getAvailability={autocompleteClient.getAvailability}
+            >
+              <Textarea
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="Demandez une analyse, un commentaire, un rapport..."
+                className="min-h-[44px] max-h-[120px] resize-none"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    sendMessage(input);
+                  }
+                }}
+                disabled={isLoading}
+              />
+            </Autocomplete>
             <Button
               size="icon"
               onClick={() => sendMessage(input)}
