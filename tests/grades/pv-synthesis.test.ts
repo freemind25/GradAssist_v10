@@ -4,6 +4,9 @@ import { normalizeStudentName, splitStudentName } from '@/lib/student-name';
 import { findStudentResult } from '@/lib/student-grades';
 import {
   buildStudentResultFromWorkGroups,
+  buildWorkGroupResults,
+  collectEvaluationStudentNames,
+  mergeRosterWithWorkGroups,
   resolveStudentResultForDisplay,
 } from '@/lib/subgroup-grades';
 import { buildSynthesisRows } from '@/lib/synthesis-rows';
@@ -150,6 +153,84 @@ describe('note de secours par sous-groupe', () => {
     });
     expect(resolveStudentResultForDisplay(data, 'MENNAA Oussama')?.totalPoints).toBe(12);
     expect(resolveStudentResultForDisplay(data, 'telli')?.totalPoints).toBe(20);
+  });
+});
+
+describe('liste des étudiants du module', () => {
+  it('reprend les membres des sous-groupes quand la liste principale est vide', () => {
+    const data = evaluation({
+      studentNames: [''],
+      workGroups: [
+        group({
+          studentNames: ['MESSAOUDENE Amani', 'MESSAI Rouia', 'DJEMMAL Hanine', 'LAKROUM Ikhlasse'],
+        }),
+      ],
+      studentResults: [result('telli', 11)],
+    });
+
+    expect(collectEvaluationStudentNames(data)).toEqual([
+      'MESSAOUDENE Amani',
+      'MESSAI Rouia',
+      'DJEMMAL Hanine',
+      'LAKROUM Ikhlasse',
+      'telli',
+    ]);
+  });
+
+  it('évite les doublons entre liste principale, sous-groupes et résultats', () => {
+    const data = evaluation({
+      studentNames: ['MENNAA Oussama', 'telli'],
+      workGroups: [group({ studentNames: ['TELLI', 'chideckh'] })],
+      studentResults: [result('MENNAA Oussama', 12), result('Ancien & Ancienne', 8)],
+    });
+
+    expect(collectEvaluationStudentNames(data)).toEqual([
+      'MENNAA Oussama',
+      'telli',
+      'chideckh',
+      'Ancien',
+      'Ancienne',
+    ]);
+  });
+
+  it('complète la liste principale avec les membres des sous-groupes', () => {
+    const original = ['MENNAA Oussama'];
+    const merged = mergeRosterWithWorkGroups(original, [
+      group({ studentNames: ['MENNAA Oussama', 'telli'] }),
+    ]);
+    expect(merged).toEqual(['MENNAA Oussama', 'telli']);
+
+    const unchanged = mergeRosterWithWorkGroups(original, [
+      group({ studentNames: ['mennaa oussama'] }),
+    ]);
+    expect(unchanged).toBe(original);
+  });
+
+  it('remplace une liste principale vide par les membres des sous-groupes', () => {
+    expect(mergeRosterWithWorkGroups([''], [group({ studentNames: ['telli'] })])).toEqual([
+      'telli',
+    ]);
+  });
+
+  it('enregistre tous les sous-groupes notés en une fois', () => {
+    const results = buildWorkGroupResults(
+      [
+        group({
+          studentNames: ['MENNAA Oussama', 'telli'],
+          memberPoints: { telli: 15 },
+        }),
+        group({ id: 'wg_2', name: 'Groupe 2', studentNames: ['chideckh'], selectedGrades: {} }),
+        group({ id: 'wg_3', name: 'Groupe 3', studentNames: [], selectedGrades: { oral: '4' } }),
+      ],
+      criteria,
+      20,
+      NOW
+    );
+
+    expect(results.map((r) => [r.studentName, r.totalPoints])).toEqual([
+      ['MENNAA Oussama', 20],
+      ['telli', 15],
+    ]);
   });
 });
 

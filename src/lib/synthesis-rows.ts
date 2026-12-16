@@ -48,7 +48,7 @@ export function buildSynthesisRows({
     teachers: source.teacherNames?.filter((n) => n.trim()).join(' & ') || 'N/A',
     project: source.projectName || 'N/A',
     level: source.studyLevel ? `${source.studyLevel} - ${source.studySubLevel}` : 'N/A',
-    specialty: source.masterSpecialty || 'N/A',
+    specialty: source.masterSpecialty || source.departmentName || 'N/A',
     session: source.session || 'N/A',
     year: source.academicYear || 'N/A',
   };

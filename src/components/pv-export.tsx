@@ -6,7 +6,10 @@ import { Button } from "@/components/ui/button";
 import { FileDown } from "lucide-react";
 import { saveDocument } from "@/lib/export-guard";
 import { resultGradeOutOf20 } from "@/lib/student-grades";
-import { resolveStudentResultForDisplay } from "@/lib/subgroup-grades";
+import {
+  collectEvaluationStudentNames,
+  resolveStudentResultForDisplay,
+} from "@/lib/subgroup-grades";
 import { splitStudentName } from "@/lib/student-name";
 import type { EvaluationData } from "@/types";
 
@@ -125,7 +128,7 @@ export function PvExport({ evaluationData, moduleName }: PvExportProps) {
     doc.setFont("helvetica", "bold");
     doc.text("Filiere:", leftCol, yPos + 5);
     doc.setFont("helvetica", "normal");
-    doc.text(d.masterSpecialty || "............", leftCol + 18, yPos + 5);
+    doc.text(d.masterSpecialty || d.departmentName || "............", leftCol + 18, yPos + 5);
 
     doc.setFont("helvetica", "bold");
     doc.text("Specialite:", leftCol, yPos + 10);
@@ -160,7 +163,11 @@ export function PvExport({ evaluationData, moduleName }: PvExportProps) {
     doc.setFont("helvetica", "bold");
     doc.text("Section/Groupe:", midCol, yPos + 15);
     doc.setFont("helvetica", "normal");
-    doc.text("............", midCol + 30, yPos + 15);
+    const groupNames = (d.workGroups ?? [])
+      .map((group) => group.name.trim())
+      .filter(Boolean)
+      .join(", ");
+    doc.text(groupNames || "............", midCol + 30, yPos + 15);
 
     // ── Matière line (full width) ──
     yPos += 22;
@@ -187,8 +194,9 @@ export function PvExport({ evaluationData, moduleName }: PvExportProps) {
 
     yPos += 8;
 
-    const studentNames = d.studentNames.map((n) => n.trim()).filter(Boolean);
-    const studentResults = d.studentResults ?? [];
+    // Les étudiants peuvent venir de la liste principale, des sous-groupes ou
+    // des résultats enregistrés : le PV n'est plus vide si la liste a été vidée.
+    const studentNames = collectEvaluationStudentNames(d);
 
     // Build table data
     const tableRows: (string | number)[][] = studentNames.map((name, i) => {

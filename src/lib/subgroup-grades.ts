@@ -232,6 +232,85 @@ export function buildStudentResultFromWorkGroups(
 }
 
 /**
+ * Résultats de tous les sous-groupes notés (un résultat par membre).
+ * Sert au bouton « Vérifier et enregistrer » de l'atelier : les notes des
+ * sous-groupes sont enregistrées sans demander un nom d'étudiant global.
+ */
+export function buildWorkGroupResults(
+  groups: WorkGroup[],
+  criteria: Criterion[],
+  maxPoints: number,
+  now = new Date().toISOString()
+): StudentResult[] {
+  return groups.flatMap((group) => {
+    const members = group.studentNames.map((name) => name.trim()).filter(Boolean);
+    const hasIndividual = Object.values(group.memberPoints ?? {}).some(
+      (value) => typeof value === 'number' && Number.isFinite(value)
+    );
+    if (members.length === 0 || (!hasSubgroupGrade(group) && !hasIndividual)) return [];
+    return buildSubgroupStudentResults({ group, criteria, maxPoints, now });
+  });
+}
+
+/**
+ * Liste d'affichage des étudiants d'un module : les noms saisis, puis les
+ * membres des sous-groupes, puis les résultats enregistrés. Évite un PV vide
+ * quand la liste principale a été vidée mais que les sous-groupes gardent
+ * les étudiants.
+ */
+export function collectEvaluationStudentNames(
+  data: Pick<EvaluationData, 'studentNames' | 'workGroups' | 'studentResults'>
+): string[] {
+  const seen = new Set<string>();
+  const names: string[] = [];
+  const add = (raw: string) => {
+    const name = raw.trim();
+    const key = normalizeStudentName(name);
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    names.push(name);
+  };
+
+  (data.studentNames ?? []).forEach(add);
+  (data.workGroups ?? []).forEach((group) => {
+    (group.studentNames ?? []).forEach(add);
+  });
+  (data.studentResults ?? []).forEach((result) => {
+    // Ancien format : plusieurs noms joints par « & » dans un seul résultat.
+    result.studentName.split(/\s*&\s*/).forEach(add);
+  });
+
+  return names;
+}
+
+/**
+ * Complète la liste principale des étudiants avec les membres des sous-groupes
+ * qui n'y figurent plus. Renvoie le tableau d'origine s'il n'y a rien à ajouter.
+ */
+export function mergeRosterWithWorkGroups(
+  studentNames: string[],
+  workGroups: WorkGroup[]
+): string[] {
+  const current = studentNames ?? [];
+  const seen = new Set(
+    current.map((name) => normalizeStudentName(name)).filter(Boolean)
+  );
+  const additions: string[] = [];
+  for (const group of workGroups ?? []) {
+    for (const raw of group.studentNames ?? []) {
+      const name = raw.trim();
+      const key = normalizeStudentName(name);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      additions.push(name);
+    }
+  }
+  if (additions.length === 0) return current;
+  const hasOnlyBlank = current.every((name) => !name.trim());
+  return hasOnlyBlank ? additions : [...current, ...additions];
+}
+
+/**
  * Résultat affiché au PV : le résultat validé s'il existe, sinon celui du
  * sous-groupe noté.
  */

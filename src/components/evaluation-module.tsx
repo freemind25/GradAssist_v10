@@ -2,7 +2,7 @@
 "use client";
 
 import type * as React from 'react';
-import { useCallback, useRef, useState, useMemo } from 'react';
+import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import type { EvaluationModule as EvaluationModuleType, EvaluationData, EvaluationDataUpdate, Criterion, StudentResult, StudentResultCriterion } from '@/types';
 import { StudentProjectInfoForm } from '@/components/student-project-info-form';
 import { GradeTable } from '@/components/grade-table';
@@ -10,7 +10,7 @@ import { StandardModuleForm } from '@/components/standard-module-form';
 import { StandardGradesTable } from '@/components/standard-grades-table';
 import { ExportButtons } from '@/components/export-buttons';
 import { Button } from '@/components/ui/button';
-import { gradeLevels, TARGET_SUM_COEFFICIENTS, DEFAULT_CRITERIA } from '@/config/grading-config';
+import { gradeLevels, TARGET_SUM_COEFFICIENTS } from '@/config/grading-config';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { AlertCircle, AlertTriangle, BarChart3, BookOpen, FilePlus2, FileText, GraduationCap, MinusCircle, PlusCircle, Route, Settings, UserCheck, UserPlus, Users } from 'lucide-react';
@@ -21,6 +21,8 @@ import { SummaryExportButtons } from './summary-export-buttons';
 import { PvExport } from './pv-export';
 import { removeStudentResult, renameStudentResult } from '@/lib/student-grades';
 import {
+    buildWorkGroupResults,
+    mergeRosterWithWorkGroups,
     mergeSubgroupStudentResults,
     pruneCriterionFromWorkGroups,
     removeStudentFromWorkGroups,
@@ -62,7 +64,25 @@ export function EvaluationModule({ module, onUpdate, onSave, userId }: Evaluatio
     // Ensure backwards compatibility for new fields
     const thesisStudents = module.evaluationData.thesisStudents ?? [];
     const quickNotes = module.evaluationData.quickNotes ?? [];
-    const workGroups = module.evaluationData.workGroups ?? [];
+    const workGroups = useMemo(
+        () => module.evaluationData.workGroups ?? [],
+        [module.evaluationData.workGroups]
+    );
+    // Liste principale complétée par les membres des sous-groupes : un module
+    // dont la liste a été vidée garde ainsi ses étudiants et permet encore de
+    // les ajouter à un sous-groupe.
+    const syncedStudentNames = useMemo(
+        () => mergeRosterWithWorkGroups(module.evaluationData.studentNames ?? [], workGroups),
+        [module.evaluationData.studentNames, workGroups]
+    );
+
+    useEffect(() => {
+        const current = module.evaluationData.studentNames ?? [];
+        const merged = mergeRosterWithWorkGroups(current, workGroups);
+        if (merged !== current) {
+            onUpdate({ studentNames: merged });
+        }
+    }, [module.evaluationData.studentNames, workGroups, onUpdate]);
     const atRiskConfig = module.evaluationData.atRiskConfig ?? { attendanceThreshold: 75, gradeThreshold: 10 };
     const tutoringSessions = module.evaluationData.tutoringSessions ?? [];
 
@@ -235,38 +255,17 @@ export function EvaluationModule({ module, onUpdate, onSave, userId }: Evaluatio
         return null;
     }, [module, toast]);
 
-    /** Étape 1 : ouvre l'écran de vérification, sans écrire quoi que ce soit. */
-    const handlePrepareResult = useCallback(() => {
-        const result = buildStudentResult();
-        if (result) setPendingReview(result);
-    }, [buildStudentResult]);
-
-    /** Étape 3 : réinitialise le formulaire pour la saisie suivante. */
+    /**
+     * Étape 3 : vide seulement la saisie en cours (grille et total). La liste
+     * des étudiants, les critères, les présences et les sous-groupes restent :
+     * les réinitialiser effaçait le travail déjà fait après chaque résultat.
+     */
     const resetEvaluationForm = useCallback(() => {
-        const defaultData: Partial<EvaluationData> = {
-            id: `eval_${Date.now()}`,
-            studentNames: [""],
-            projectName: "",
+        onUpdate({
             selectedGrades: {},
             totalPoints: 0,
-            // Keep some fields for continuity
-            universityName: module.evaluationData.universityName,
-            establishmentName: module.evaluationData.establishmentName,
-            departmentName: module.evaluationData.departmentName,
-            masterSpecialty: module.evaluationData.studyLevel === 'Master' ? module.evaluationData.masterSpecialty : "",
-            studyLevel: module.evaluationData.studyLevel,
-            studySubLevel: module.evaluationData.studySubLevel,
-            session: module.evaluationData.session,
-            academicYear: module.evaluationData.academicYear,
-            universityLogo: module.evaluationData.universityLogo,
-            teacherNames: module.evaluationData.teacherNames,
-            criteria: DEFAULT_CRITERIA, // Reset criteria to default
-            attendance: {},
-            thesisStudents: [],
-        };
-
-        onUpdate(defaultData);
-    }, [module.evaluationData, onUpdate]);
+        });
+    }, [onUpdate]);
 
     /** Étape 2 : validation depuis l'écran de consultation. */
     const confirmResult = useCallback(() => {
@@ -308,6 +307,24 @@ export function EvaluationModule({ module, onUpdate, onSave, userId }: Evaluatio
             description: "Les notes des membres du sous-groupe sont enregistrées.",
         });
     }, [onUpdate, toast]);
+
+    /**
+     * Étape 1 de l'atelier : enregistre les sous-groupes notés s'il y en a,
+     * sinon ouvre l'écran de vérification du résultat de l'étudiant courant.
+     */
+    const handlePrepareResult = useCallback(() => {
+        const subgroupResults = buildWorkGroupResults(
+            workGroups,
+            module.evaluationData.criteria,
+            TARGET_SUM_COEFFICIENTS
+        );
+        if (subgroupResults.length > 0) {
+            handleSaveSubgroupResults(subgroupResults);
+            return;
+        }
+        const result = buildStudentResult();
+        if (result) setPendingReview(result);
+    }, [workGroups, module.evaluationData.criteria, handleSaveSubgroupResults, buildStudentResult]);
 
     // La synthèse reprend les sous-groupes et les résultats enregistrés,
     // même sans ancienne évaluation en mémoire.
@@ -582,7 +599,7 @@ export function EvaluationModule({ module, onUpdate, onSave, userId }: Evaluatio
 
                             {/* ═══ Sous-groupes : évaluation par sous-groupe ═══ */}
                             <SubgroupEvaluations
-                                studentNames={module.evaluationData.studentNames}
+                                studentNames={syncedStudentNames}
                                 criteria={module.evaluationData.criteria}
                                 gradeLevels={gradeLevels}
                                 workGroups={workGroups}
