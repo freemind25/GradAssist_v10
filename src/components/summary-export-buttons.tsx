@@ -10,6 +10,7 @@ interface SummaryExportButtonsProps {
   allEvaluations: EvaluationData[];
   maxTotalPoints: number;
   moduleName: string;
+  evaluationData?: EvaluationData;
 }
 
 export function SummaryExportButtons(props: SummaryExportButtonsProps) {

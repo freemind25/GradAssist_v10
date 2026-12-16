@@ -13,6 +13,7 @@ import type {
   StudentResult,
   StudentResultCriterion,
 } from '@/types';
+import { normalizeStudentName } from '@/lib/student-name';
 
 /** Barème de référence des notes affichées. */
 export const GRADE_MAX = 20;
@@ -188,13 +189,22 @@ export function normalizeStudentResults(
   return Array.from(byName.values());
 }
 
-/** Résultat d'un étudiant, par nom exact (espaces retirés). */
+/**
+ * Résultat d'un étudiant, par nom exact (espaces de bord retirés).
+ * Si aucun nom exact ne correspond, la comparaison ignore la casse et les
+ * espaces multiples : une note enregistrée n'est plus perdue pour « telli »
+ * face à « Telli ».
+ */
 export function findStudentResult(
   results: StudentResult[],
   studentName: string
 ): StudentResult | undefined {
   const target = studentName.trim();
-  return results.find((result) => result.studentName.trim() === target);
+  const exact = results.find((result) => result.studentName.trim() === target);
+  if (exact) return exact;
+  const key = normalizeStudentName(studentName);
+  if (!key) return undefined;
+  return results.find((result) => normalizeStudentName(result.studentName) === key);
 }
 
 /**

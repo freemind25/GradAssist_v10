@@ -6,7 +6,8 @@ import type {
   StudentResultCriterion,
   WorkGroup,
 } from '@/types';
-import { upsertStudentResult } from '@/lib/student-grades';
+import { findStudentResult, upsertStudentResult } from '@/lib/student-grades';
+import { normalizeStudentName } from '@/lib/student-name';
 
 /**
  * Évaluation des sous-groupes (atelier).
@@ -176,5 +177,73 @@ export function hasSubgroupGrade(group: WorkGroup): boolean {
   if (!group.selectedGrades) return false;
   return Object.values(group.selectedGrades).some(
     (raw) => selectedPoints(raw) !== null
+  );
+}
+
+/** Sous-groupe qui contient cet étudiant (comparaison tolérante au nom). */
+export function findStudentWorkGroup(
+  groups: WorkGroup[],
+  studentName: string
+): WorkGroup | undefined {
+  const key = normalizeStudentName(studentName);
+  if (!key) return undefined;
+  return groups.find((group) =>
+    group.studentNames.some((name) => normalizeStudentName(name) === key)
+  );
+}
+
+/** Note individuelle d'un membre, même si la clé diffère par la casse. */
+function findMemberPoints(group: WorkGroup, studentName: string): number | undefined {
+  const entries = Object.entries(group.memberPoints ?? {});
+  const key = normalizeStudentName(studentName);
+  const match = entries.find(([name]) => normalizeStudentName(name) === key);
+  if (!match) return undefined;
+  const value = match[1];
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+/**
+ * Reconstruit le résultat d'un étudiant à partir de son sous-groupe quand aucun
+ * résultat validé n'existe. Sert de secours au PV : les grilles de sous-groupes
+ * sont enregistrées avec le module, même si le bouton d'enregistrement du
+ * sous-groupe n'a pas été utilisé pour ce groupe.
+ */
+export function buildStudentResultFromWorkGroups(
+  groups: WorkGroup[],
+  criteria: Criterion[],
+  studentName: string,
+  maxPoints = 20,
+  now = new Date().toISOString()
+): StudentResult | undefined {
+  const group = findStudentWorkGroup(groups, studentName);
+  if (!group) return undefined;
+  const individual = findMemberPoints(group, studentName);
+  if (!hasSubgroupGrade(group) && individual === undefined) return undefined;
+  const groupPoints = computeSubgroupPoints(group.selectedGrades, criteria);
+  return {
+    id: `res_sg_${group.id}_${normalizeStudentName(studentName)}`,
+    studentName: studentName.trim(),
+    moduleType: 'atelier',
+    totalPoints: individual ?? groupPoints,
+    maxPoints: maxPoints > 0 ? maxPoints : 20,
+    criteria: buildSubgroupResultCriteria(criteria, group.selectedGrades),
+    savedAt: now,
+  };
+}
+
+/**
+ * Résultat affiché au PV : le résultat validé s'il existe, sinon celui du
+ * sous-groupe noté.
+ */
+export function resolveStudentResultForDisplay(
+  data: Pick<EvaluationData, 'studentResults' | 'workGroups' | 'criteria'>,
+  studentName: string
+): StudentResult | undefined {
+  const saved = findStudentResult(data.studentResults ?? [], studentName);
+  if (saved) return saved;
+  return buildStudentResultFromWorkGroups(
+    data.workGroups ?? [],
+    data.criteria ?? [],
+    studentName
   );
 }

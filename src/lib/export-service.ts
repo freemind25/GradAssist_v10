@@ -6,6 +6,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import type { Criterion, SelectedGrades, EvaluationData, StudentResult } from "@/types";
 import { findStudentResult, resultGradeOutOf20 } from "@/lib/student-grades";
+import { buildSynthesisRows } from "@/lib/synthesis-rows";
 import { toast } from "@/hooks/use-toast";
 import { saveDocument } from "@/lib/export-guard";
 import { getLastAutoTableFinalY } from "@/lib/pdf-autotable";
@@ -37,6 +38,7 @@ interface ExportSummaryParams {
   allEvaluations: EvaluationData[];
   maxTotalPoints: number;
   moduleName: string;
+  evaluationData?: EvaluationData;
 }
 
 const getPointsForSelectedGrade = (selectedGradeStr: string | undefined): number => {
@@ -290,36 +292,35 @@ export const exportStandardGradesPDF = async (
 };
 
 export const exportSummaryCSV = async (params: ExportSummaryParams): Promise<void> => {
-  const { allEvaluations, maxTotalPoints, moduleName } = params;
+  const { allEvaluations, maxTotalPoints, moduleName, evaluationData } = params;
+  const rows = buildSynthesisRows(params);
+  const first = allEvaluations[0] ?? evaluationData;
 
-  if (allEvaluations.length === 0) {
+  if (rows.length === 0 || !first) {
     toast({ variant: "destructive", title: "Aucune Donnée", description: "Aucune évaluation à exporter." });
     return;
   }
 
-  const first = allEvaluations[0];
   let csv = `Synthèse des Évaluations - ${sanitizeCsvCell(moduleName)}\n`;
   if (first.evaluationSheetTitleComplement && first.evaluationSheetTitleComplement !== "...............................................................") {
     csv += `Contexte:,${csvCell(first.evaluationSheetTitleComplement)}\n`;
   }
   csv += `Université:,${csvCell(first.universityName)}\nÉtablissement:,${csvCell(first.establishmentName)}\nDépartement:,${csvCell(first.departmentName)}\n\n`;
-  csv += "N°,Nom de l'étudiant(e/s),Nom de l'enseignant(e/s),Intitulé du Projet,Niveau d'étude,Spécialité Master,Session,Année Universitaire,Note Finale,Sur\n";
+  csv += "N°,Groupe,Nom de l'étudiant(e/s),Nom de l'enseignant(e/s),Intitulé du Projet,Niveau d'étude,Spécialité Master,Session,Année Universitaire,Note Finale,Sur\n";
 
-  allEvaluations.forEach((e, i) => {
-    const students = e.studentNames.filter(n => n.trim()).join(' & ');
-    const teachers = e.teacherNames.filter(n => n.trim()).join(' & ');
-    const level = e.studyLevel ? `${e.studyLevel} - ${e.studySubLevel}` : '';
+  rows.forEach((row) => {
     // [SEC-03] Toutes les cellules utilisateur passent par csvCell()
     csv += [
-      i + 1,
-      csvCell(students),
-      csvCell(teachers),
-      csvCell(e.projectName),
-      csvCell(level),
-      csvCell(e.masterSpecialty),
-      csvCell(e.session),
-      csvCell(e.academicYear),
-      e.totalPoints.toFixed(2),
+      row.number,
+      csvCell(row.group),
+      csvCell(row.students),
+      csvCell(row.teachers),
+      csvCell(row.project),
+      csvCell(row.level),
+      csvCell(row.specialty),
+      csvCell(row.session),
+      csvCell(row.year),
+      row.grade === null ? "" : row.grade.toFixed(2),
       maxTotalPoints.toFixed(2),
     ].join(',') + '\n';
   });
@@ -388,9 +389,11 @@ export const exportIndividualPDF = async (params: ExportIndividualParams): Promi
 };
 
 export const exportSummaryPDF = async (params: ExportSummaryParams): Promise<void> => {
-  const { allEvaluations, maxTotalPoints, moduleName } = params;
+  const { allEvaluations, maxTotalPoints, moduleName, evaluationData } = params;
+  const rows = buildSynthesisRows(params);
+  const first = allEvaluations[0] ?? evaluationData;
 
-  if (allEvaluations.length === 0) {
+  if (rows.length === 0 || !first) {
     toast({ variant: "destructive", title: "Aucune Donnée", description: "Aucune évaluation à exporter." });
     return;
   }
@@ -400,7 +403,6 @@ export const exportSummaryPDF = async (params: ExportSummaryParams): Promise<voi
   const lineHeight = 7;
   const pageMargin = 14;
   const pageWidth = doc.internal.pageSize.getWidth();
-  const first = allEvaluations[0];
   
   if (first.universityLogo) {
     try {
@@ -427,26 +429,27 @@ export const exportSummaryPDF = async (params: ExportSummaryParams): Promise<voi
   addLine(`Établissement: ${first.establishmentName || 'N/A'}`);
   addLine(`Département: ${first.departmentName || 'N/A'}`, 1.2);
 
-  const tableRows: (string | number)[][] = allEvaluations.map((e, i) => [
-    i + 1,
-    e.studentNames.filter(n => n.trim()).join(' & ') || 'N/A',
-    e.teacherNames.filter(n => n.trim()).join(' & ') || 'N/A',
-    e.projectName || 'N/A',
-    e.studyLevel ? `${e.studyLevel} - ${e.studySubLevel}` : 'N/A',
-    e.masterSpecialty || 'N/A',
-    e.session || 'N/A',
-    e.academicYear || 'N/A',
-    e.totalPoints.toFixed(2),
+  const tableRows: (string | number)[][] = rows.map((row) => [
+    row.number,
+    row.group || '—',
+    row.students,
+    row.teachers,
+    row.project,
+    row.level,
+    row.specialty,
+    row.session,
+    row.year,
+    row.grade === null ? '' : row.grade.toFixed(2),
   ]);
 
   autoTable(doc, {
-    head: [["N°", "Étudiant(e/s)", "Enseignant(e/s)", "Projet", "Niveau", "Spécialité", "Sess.", "Année Univ.", `Note (/${maxTotalPoints.toFixed(2)})`]],
+    head: [["N°", "Groupe", "Étudiant(e/s)", "Enseignant(e/s)", "Projet", "Niveau", "Spécialité", "Sess.", "Année Univ.", `Note (/${maxTotalPoints.toFixed(2)})`]],
     body: tableRows,
     startY: yPos,
     theme: 'grid',
     styles: { fontSize: 7, cellPadding: 1.5 },
     headStyles: { fillColor: [30, 130, 100] as [number, number, number], textColor: 255, fontStyle: 'bold' as const, halign: 'center' as const },
-    columnStyles: { 0: { cellWidth: 8, halign: 'center' as const }, 1: { cellWidth: 40, halign: 'left' as const }, 2: { cellWidth: 40, halign: 'left' as const }, 3: { cellWidth: 'auto' as const, halign: 'left' as const }, 4: { cellWidth: 18, halign: 'center' as const }, 5: { cellWidth: 20, halign: 'left' as const }, 6: { cellWidth: 10, halign: 'center' as const }, 7: { cellWidth: 16, halign: 'center' as const }, 8: { cellWidth: 15, halign: 'center' as const, fontStyle: 'bold' as const } },
+    columnStyles: { 0: { cellWidth: 8, halign: 'center' as const }, 1: { cellWidth: 24, halign: 'left' as const, fontStyle: 'bold' as const }, 2: { cellWidth: 68, halign: 'left' as const }, 3: { cellWidth: 30, halign: 'left' as const }, 4: { cellWidth: 'auto' as const, halign: 'left' as const }, 5: { cellWidth: 20, halign: 'center' as const }, 6: { cellWidth: 26, halign: 'left' as const }, 7: { cellWidth: 10, halign: 'center' as const }, 8: { cellWidth: 16, halign: 'center' as const }, 9: { cellWidth: 16, halign: 'center' as const, fontStyle: 'bold' as const } },
   });
 
   const summaryFileName = `${generateSummaryFileNameBase(moduleName)}.pdf`;

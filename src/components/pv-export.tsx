@@ -5,7 +5,9 @@ import autoTable from "jspdf-autotable";
 import { Button } from "@/components/ui/button";
 import { FileDown } from "lucide-react";
 import { saveDocument } from "@/lib/export-guard";
-import { findStudentResult, resultGradeOutOf20 } from "@/lib/student-grades";
+import { resultGradeOutOf20 } from "@/lib/student-grades";
+import { resolveStudentResultForDisplay } from "@/lib/subgroup-grades";
+import { splitStudentName } from "@/lib/student-name";
 import type { EvaluationData } from "@/types";
 
 interface PvExportProps {
@@ -185,17 +187,15 @@ export function PvExport({ evaluationData, moduleName }: PvExportProps) {
 
     yPos += 8;
 
-    const studentNames = d.studentNames.filter((n) => n.trim());
+    const studentNames = d.studentNames.map((n) => n.trim()).filter(Boolean);
     const studentResults = d.studentResults ?? [];
 
     // Build table data
     const tableRows: (string | number)[][] = studentNames.map((name, i) => {
-      const parts = name.split(" ");
-      const nom = parts.length > 1 ? parts[0] : name;
-      const prenom = parts.length > 1 ? parts.slice(1).join(" ") : "";
-      // La note vient du résultat validé de l'étudiant : le PV n'affiche plus
-      // une colonne vide. Pour un atelier, la note CC est la note ramenée sur 20.
-      const result = findStudentResult(studentResults, name);
+      const { nom, prenom } = splitStudentName(name);
+      // La note vient du résultat validé de l'étudiant, ou à défaut de son
+      // sous-groupe noté. Pour un atelier, la note CC est la note ramenée sur 20.
+      const result = resolveStudentResultForDisplay(d, name);
       const finalGrade = result ? resultGradeOutOf20(result) : null;
       const continuousAssessment =
         result && result.moduleType !== "atelier"
@@ -206,7 +206,7 @@ export function PvExport({ evaluationData, moduleName }: PvExportProps) {
         // Le matricule n'existe pas dans les données : case laissée vide plutôt
         // qu'un numéro inventé qui aurait l'air officiel.
         "",
-        nom.toUpperCase(),
+        nom,
         prenom,
         continuousAssessment === null ? "" : continuousAssessment.toFixed(2),
         finalGrade === null ? "" : finalGrade.toFixed(2),

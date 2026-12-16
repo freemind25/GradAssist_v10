@@ -48,9 +48,10 @@ interface EvaluationModuleProps {
     module: EvaluationModuleType;
     onUpdate: (update: EvaluationDataUpdate) => void;
     onSave?: () => void;
+    userId?: string | null;
 }
 
-export function EvaluationModule({ module, onUpdate, onSave }: EvaluationModuleProps) {
+export function EvaluationModule({ module, onUpdate, onSave, userId }: EvaluationModuleProps) {
     const { toast } = useToast();
     const [activeTab, setActiveTab] = useState<SidebarTab>('evaluation');
     const [allSavedEvaluations, setAllSavedEvaluations] = useState<EvaluationData[]>([]);
@@ -308,6 +309,13 @@ export function EvaluationModule({ module, onUpdate, onSave }: EvaluationModuleP
         });
     }, [onUpdate, toast]);
 
+    // La synthèse reprend les sous-groupes et les résultats enregistrés,
+    // même sans ancienne évaluation en mémoire.
+    const hasSynthesisData =
+        allSavedEvaluations.length > 0 ||
+        studentResults.length > 0 ||
+        workGroups.some((group) => group.studentNames.length > 0);
+
     const gradePercentage = useMemo(() => {
         if (module.type !== 'atelier') return 0;
         return Math.min((module.evaluationData.totalPoints / TARGET_SUM_COEFFICIENTS) * 100, 100);
@@ -394,6 +402,8 @@ export function EvaluationModule({ module, onUpdate, onSave }: EvaluationModuleP
                         evaluationData={module.evaluationData}
                         moduleName={module.name}
                         moduleType={module.type}
+                        userId={userId ?? null}
+                        chatId={module.id}
                     />
                 </div>
 
@@ -617,11 +627,12 @@ export function EvaluationModule({ module, onUpdate, onSave }: EvaluationModuleP
                                         Vérifier et enregistrer
                                     </Button>
                                 )}
-                                 {allSavedEvaluations.length > 0 && (
+                                 {hasSynthesisData && (
                                     <SummaryExportButtons
                                         allEvaluations={allSavedEvaluations}
                                         maxTotalPoints={TARGET_SUM_COEFFICIENTS}
                                         moduleName={module.name}
+                                        evaluationData={module.evaluationData}
                                     />
                                 )}
                                 <PvExport
@@ -634,11 +645,15 @@ export function EvaluationModule({ module, onUpdate, onSave }: EvaluationModuleP
                                     </p>
                                 )}
                             </CardContent>
-                             {allSavedEvaluations.length > 0 && (
+                             {hasSynthesisData && (
                                 <CardFooter className="border-t bg-muted/30">
                                     <div className="flex items-center gap-2">
                                         <div className="w-2 h-2 rounded-full bg-emerald-500" />
-                                        <p className="text-sm text-muted-foreground font-medium">{allSavedEvaluations.length} évaluation(s) sauvegardée(s) dans la synthèse</p>
+                                        <p className="text-sm text-muted-foreground font-medium">
+                                            {allSavedEvaluations.length > 0
+                                                ? `${allSavedEvaluations.length} évaluation(s) sauvegardée(s) dans la synthèse`
+                                                : "Les sous-groupes et les résultats enregistrés sont repris dans la synthèse"}
+                                        </p>
                                     </div>
                                 </CardFooter>
                             )}
