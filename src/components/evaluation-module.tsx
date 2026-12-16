@@ -3,7 +3,7 @@
 
 import type * as React from 'react';
 import { useCallback, useRef, useState, useMemo } from 'react';
-import type { EvaluationModule as EvaluationModuleType, EvaluationData, Criterion, StudentResult, StudentResultCriterion } from '@/types';
+import type { EvaluationModule as EvaluationModuleType, EvaluationData, EvaluationDataUpdate, Criterion, StudentResult, StudentResultCriterion } from '@/types';
 import { StudentProjectInfoForm } from '@/components/student-project-info-form';
 import { GradeTable } from '@/components/grade-table';
 import { StandardModuleForm } from '@/components/standard-module-form';
@@ -19,7 +19,12 @@ import { ThesisSupervision } from './thesis-supervision';
 import { SyllabusTracker } from './syllabus-tracker';
 import { SummaryExportButtons } from './summary-export-buttons';
 import { PvExport } from './pv-export';
-import { renameStudentResult, upsertStudentResult } from '@/lib/student-grades';
+import { removeStudentResult, renameStudentResult } from '@/lib/student-grades';
+import {
+    mergeSubgroupStudentResults,
+    pruneCriterionFromWorkGroups,
+    removeStudentFromWorkGroups,
+} from '@/lib/subgroup-grades';
 import {
     renameAttendanceStudent,
     renameQuickNotesStudent,
@@ -41,7 +46,7 @@ type SidebarTab = 'info' | 'evaluation' | 'attendance' | 'encadrement' | 'caneva
 
 interface EvaluationModuleProps {
     module: EvaluationModuleType;
-    onUpdate: (update: Partial<EvaluationData>) => void;
+    onUpdate: (update: EvaluationDataUpdate) => void;
     onSave?: () => void;
 }
 
@@ -114,18 +119,54 @@ export function EvaluationModule({ module, onUpdate, onSave }: EvaluationModuleP
     };
 
     const handleUpdateCriterion = (id: string, field: keyof Criterion, value: string | number) => {
-        const newCriteria = module.evaluationData.criteria.map(c => {
-            if (c.id === id) {
-                return { ...c, [field]: value };
+        onUpdate((previous) => {
+            const criteria = previous.criteria.map(c => {
+                if (c.id === id) {
+                    return { ...c, [field]: value };
+                }
+                return c;
+            });
+            const update: Partial<EvaluationData> = { criteria };
+            // Un coefficient modifié change le barème : la note du critère
+            // dans les sous-groupes est effacée pour être ressaisie.
+            if (field === 'coefficient') {
+                const groups = previous.workGroups ?? [];
+                const nextGroups = pruneCriterionFromWorkGroups(groups, id);
+                if (nextGroups !== groups) update.workGroups = nextGroups;
             }
-            return c;
+            return update;
         });
-        updateField('criteria', newCriteria);
     };
 
     const handleRemoveCriterion = (id: string) => {
-        const newCriteria = module.evaluationData.criteria.filter(c => c.id !== id);
-        updateField('criteria', newCriteria);
+        onUpdate((previous) => {
+            const criteria = previous.criteria.filter(c => c.id !== id);
+            const update: Partial<EvaluationData> = { criteria };
+            const groups = previous.workGroups ?? [];
+            const nextGroups = pruneCriterionFromWorkGroups(groups, id);
+            if (nextGroups !== groups) update.workGroups = nextGroups;
+            return update;
+        });
+    };
+
+    /** Retire un étudiant et ses données liées (sous-groupes, résultat). */
+    const handleRemoveStudent = (index: number) => {
+        // Les index changent : les noms d'origine mémorisés ne sont plus fiables.
+        renameSourceRef.current = {};
+        onUpdate((previous) => {
+            const removed = (previous.studentNames[index] ?? '').trim();
+            const studentNames = previous.studentNames.filter((_, i) => i !== index);
+            const update: Partial<EvaluationData> = { studentNames };
+            if (removed) {
+                const groups = previous.workGroups ?? [];
+                const nextGroups = removeStudentFromWorkGroups(groups, removed);
+                if (nextGroups !== groups) update.workGroups = nextGroups;
+                const results = previous.studentResults ?? [];
+                const nextResults = removeStudentResult(results, removed);
+                if (nextResults !== results) update.studentResults = nextResults;
+            }
+            return update;
+        });
     };
     
     const handleAddCriterion = () => {
@@ -229,11 +270,17 @@ export function EvaluationModule({ module, onUpdate, onSave }: EvaluationModuleP
     /** Étape 2 : validation depuis l'écran de consultation. */
     const confirmResult = useCallback(() => {
         if (!pendingReview) return;
+        const saved = pendingReview;
 
         // Un même étudiant ne doit avoir qu'un résultat : une nouvelle
-        // validation corrige le précédent au lieu de le dupliquer.
-        const others = studentResults.filter((r) => r.studentName !== pendingReview.studentName);
-        onUpdate({ studentResults: [...others, pendingReview] });
+        // validation corrige le précédent au lieu de le dupliquer. On repart
+        // de l'état le plus récent pour ne pas écraser un autre résultat.
+        onUpdate((previous) => {
+            const others = (previous.studentResults ?? []).filter(
+                (r) => r.studentName.trim() !== saved.studentName.trim()
+            );
+            return { studentResults: [...others, saved] };
+        });
 
         // La synthèse en mémoire reste alimentée pour les exports existants.
         setAllSavedEvaluations((prev) => [...prev, { ...module.evaluationData }]);
@@ -243,23 +290,23 @@ export function EvaluationModule({ module, onUpdate, onSave }: EvaluationModuleP
 
         toast({
             title: "Résultat enregistré",
-            description: `${pendingReview.studentName} — ${pendingReview.totalPoints.toFixed(2)} / ${pendingReview.maxPoints}.`,
+            description: `${saved.studentName} — ${saved.totalPoints.toFixed(2)} / ${saved.maxPoints}.`,
         });
-    }, [pendingReview, studentResults, onUpdate, module.evaluationData, resetEvaluationForm, toast]);
+    }, [pendingReview, onUpdate, module.evaluationData, resetEvaluationForm, toast]);
 
     /** Enregistre les résultats des membres d'un sous-groupe (écrase par nom). */
     const handleSaveSubgroupResults = useCallback((results: StudentResult[]) => {
         if (results.length === 0) return;
-        let merged = module.evaluationData.studentResults ?? [];
-        for (const result of results) {
-            merged = upsertStudentResult(merged, result);
-        }
-        onUpdate({ studentResults: merged });
+        // Mise à jour fonctionnelle : on repart toujours des résultats les plus
+        // récents, pour ne pas écraser un résultat enregistré entre-temps.
+        onUpdate((previous) => ({
+            studentResults: mergeSubgroupStudentResults(previous, results),
+        }));
         toast({
             title: "Résultats du sous-groupe enregistrés",
-            description: `${results.length} étudiant(s) : ${results.map((r) => r.studentName).join(", ")}.`,
+            description: "Les notes des membres du sous-groupe sont enregistrées.",
         });
-    }, [module.evaluationData.studentResults, onUpdate, toast]);
+    }, [onUpdate, toast]);
 
     const gradePercentage = useMemo(() => {
         if (module.type !== 'atelier') return 0;
@@ -412,12 +459,7 @@ export function EvaluationModule({ module, onUpdate, onSave }: EvaluationModuleP
                                         />
                                         {module.evaluationData.studentNames.length > 1 && (
                                             <button
-                                                onClick={() => {
-                                                    const newNames = module.evaluationData.studentNames.filter((_, i) => i !== index);
-                                                    // Les index changent : les noms d'origine mémorisés ne sont plus fiables.
-                                                    renameSourceRef.current = {};
-                                                    updateField('studentNames', newNames);
-                                                }}
+                                                onClick={() => handleRemoveStudent(index)}
                                                 className="h-8 w-8 flex items-center justify-center rounded-lg text-destructive/50 hover:text-destructive hover:bg-destructive/10 transition-colors"
                                             >
                                                 <MinusCircle className="h-4 w-4" />

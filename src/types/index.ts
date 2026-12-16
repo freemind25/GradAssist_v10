@@ -139,6 +139,11 @@ export interface EvaluationData {
   studentResults: StudentResult[];
 }
 
+/** Mise à jour d'un module : champs à fusionner, ou fonction de l'état courant. */
+export type EvaluationDataUpdate =
+  | Partial<EvaluationData>
+  | ((previous: EvaluationData) => Partial<EvaluationData>);
+
 export type ChapterStatus = 'not_started' | 'in_progress' | 'completed';
 
 export interface SyllabusChapter {

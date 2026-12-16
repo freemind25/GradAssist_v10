@@ -1,10 +1,12 @@
 import type {
   Criterion,
+  EvaluationData,
   SelectedGrades,
   StudentResult,
   StudentResultCriterion,
   WorkGroup,
 } from '@/types';
+import { upsertStudentResult } from '@/lib/student-grades';
 
 /**
  * Évaluation des sous-groupes (atelier).
@@ -96,6 +98,77 @@ export function buildSubgroupStudentResults({
     criteria: details,
     savedAt: now,
   }));
+}
+
+/**
+ * Fusionne les résultats d'un sous-groupe dans l'état courant du module.
+ * Un résultat dont l'étudiant n'existe plus est ignoré ; celui d'un étudiant
+ * déjà évalué est remplacé, jamais dupliqué.
+ */
+export function mergeSubgroupStudentResults(
+  data: Pick<EvaluationData, 'studentNames' | 'studentResults'>,
+  results: StudentResult[]
+): StudentResult[] {
+  const validNames = new Set(
+    (data.studentNames ?? []).map((name) => name.trim()).filter(Boolean)
+  );
+  let merged = data.studentResults ?? [];
+  for (const result of results) {
+    const studentName = result.studentName.trim();
+    if (!validNames.has(studentName)) continue;
+    merged = upsertStudentResult(merged, { ...result, studentName });
+  }
+  return merged;
+}
+
+/** Retire un étudiant supprimé des sous-groupes et de leurs notes individuelles. */
+export function removeStudentFromWorkGroups(
+  groups: WorkGroup[],
+  studentName: string
+): WorkGroup[] {
+  const target = studentName.trim();
+  if (!target) return groups;
+  let changed = false;
+  const next = groups.map((group) => {
+    const hasMember = group.studentNames.some((name) => name.trim() === target);
+    const pointsKeys = group.memberPoints ? Object.keys(group.memberPoints) : [];
+    const hasPoints = pointsKeys.some((name) => name.trim() === target);
+    if (!hasMember && !hasPoints) return group;
+    changed = true;
+
+    let memberPoints = group.memberPoints;
+    if (hasPoints && group.memberPoints) {
+      memberPoints = { ...group.memberPoints };
+      for (const name of pointsKeys) {
+        if (name.trim() === target) delete memberPoints[name];
+      }
+    }
+
+    return {
+      ...group,
+      studentNames: hasMember
+        ? group.studentNames.filter((name) => name.trim() !== target)
+        : group.studentNames,
+      memberPoints,
+    };
+  });
+  return changed ? next : groups;
+}
+
+/** Retire un critère (supprimé ou dont le coefficient change) des grilles de sous-groupes. */
+export function pruneCriterionFromWorkGroups(
+  groups: WorkGroup[],
+  criterionId: string
+): WorkGroup[] {
+  let changed = false;
+  const next = groups.map((group) => {
+    if (!group.selectedGrades || !(criterionId in group.selectedGrades)) return group;
+    changed = true;
+    const selectedGrades = { ...group.selectedGrades };
+    delete selectedGrades[criterionId];
+    return { ...group, selectedGrades };
+  });
+  return changed ? next : groups;
 }
 
 /** Vrai si la grille du sous-groupe contient au moins une note. */

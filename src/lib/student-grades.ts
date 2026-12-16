@@ -232,6 +232,17 @@ export function upsertStudentResult(
   return [...others, result];
 }
 
+/** Retire le résultat d'un étudiant supprimé. Renvoie le tableau d'origine si absent. */
+export function removeStudentResult(
+  results: StudentResult[],
+  studentName: string
+): StudentResult[] {
+  const target = studentName.trim();
+  if (!target) return results;
+  const next = results.filter((result) => result.studentName.trim() !== target);
+  return next.length === results.length ? results : next;
+}
+
 export interface StandardStudentResultInput {
   studentName: string;
   continuousAssessment: number;

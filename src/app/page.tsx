@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { BookCopy, Plus, FolderPlus, Trash2, Download, Upload, AlertTriangle, LogOut } from "lucide-react";
 import Link from "next/link";
-import type { EvaluationData, EvaluationModule as EvaluationModuleType, ModuleType } from "@/types";
+import type { EvaluationData, EvaluationDataUpdate, EvaluationModule as EvaluationModuleType, ModuleType } from "@/types";
 import { useToast } from "@/hooks/use-toast";
 import { EvaluationModule } from '@/components/evaluation-module';
 import { HelpGuideDialog } from '@/components/help-guide-dialog';
@@ -277,13 +277,16 @@ export default function GradeAssistPage() {
     setActiveModuleId(moduleId);
   }, []);
 
-  const handleUpdateModule = useCallback((moduleId: string, update: Partial<EvaluationData>) => {
+  const handleUpdateModule = useCallback((moduleId: string, update: EvaluationDataUpdate) => {
     setModules(prevModules => {
       return prevModules.map(module => {
         if (module.id === moduleId) {
-          const updatedData = { ...module.evaluationData, ...update };
+          // Une fonction reçoit l'état le plus récent : deux mises à jour
+          // rapprochées ne s'écrasent plus.
+          const patch = typeof update === 'function' ? update(module.evaluationData) : update;
+          const updatedData = { ...module.evaluationData, ...patch };
 
-          if (module.type === 'atelier' && (update.criteria || update.selectedGrades)) {
+          if (module.type === 'atelier' && (patch.criteria || patch.selectedGrades)) {
             const newTotalPoints = updatedData.criteria.reduce((sum, criterion) => {
               const numericGradeStr = updatedData.selectedGrades[criterion.id];
               if (numericGradeStr && numericGradeStr !== "__NONE__") {

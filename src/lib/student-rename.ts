@@ -92,13 +92,16 @@ export function renameWorkGroupStudent(
     let memberPoints = group.memberPoints;
     if (hasPoints && group.memberPoints) {
       const updated: Record<string, number> = {};
+      let moved: number | undefined;
       for (const [name, points] of Object.entries(group.memberPoints)) {
         if (cleanName(name) === from) {
-          updated[to] = points;
+          moved = points;
         } else {
           updated[name] = points;
         }
       }
+      // Le nom renommé fait foi en cas de collision, comme pour les présences.
+      if (moved !== undefined) updated[to] = moved;
       memberPoints = updated;
     }
 
