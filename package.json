@@ -75,7 +75,7 @@
     "@capacitor/core": "^8.5.0",
     "@capacitor/filesystem": "^8.1.5",
     "@capacitor/share": "^8.0.3",
-    "@hookform/resolvers": "^4.1.3",
+    "@hookform/resolvers": "^7.0.22",
     "@hyperwrite/autocomplete": "0.5.7",
     "@mistralai/mistralai": "^2.6.4",
     "@neondatabase/serverless": "^1.1.0",
